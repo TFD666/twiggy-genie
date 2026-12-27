@@ -12,8 +12,9 @@ engine = create_engine(
     settings.database_url,
     connect_args={"prepare_threshold": None},
     # The Supabase session pooler allows about 15 connections in total. During a deploy the
-    # old and the new version run together, so each may use only a few.
-    pool_size=5,
+    # old and the new version run together, so each may use only a few:
+    # 4 here and 3 for the chat checkpoints in app/chat.py.
+    pool_size=4,
     max_overflow=0,
     pool_pre_ping=True,  # the pooler closes idle connections
     hide_parameters=True,  # keeps password hashes and confirmation ids out of logged errors

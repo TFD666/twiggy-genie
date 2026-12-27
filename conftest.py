@@ -11,6 +11,7 @@ os.environ |= {
     "COOKIE_SECURE": "false",
     "EVAL_TOKENS_ENABLED": "true",
     "SIMULATOR_ENABLED": "false",
+    "GEMINI_API_KEY": "",  # so that no test can ever call Google
 }
 
 from app.config import settings

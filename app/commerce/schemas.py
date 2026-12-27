@@ -61,6 +61,7 @@ class SearchResult(BaseModel):
     removed: HiddenCounts
     allergen_warnings: list[str]
     hint: str | None = None  # what to try next, when the query matched nothing at all
+    available_cuisines: list[str] | None = None  # only when no restaurant was found
 
 
 class Menu(BaseModel):

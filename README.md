@@ -1,11 +1,11 @@
 # Twiggy Genie
 
-A food-ordering backend that AI assistants can use safely. It has a REST API and an MCP server
-over the same rules: diet and allergy checks, spending limits, and an order that is placed only
+A food-ordering backend that AI assistants can use safely. It has a REST API, an MCP server and
+its own chat agent, Genie, over the same rules: diet and allergy checks, spending limits, and an order that is placed only
 after a preview is confirmed. Restaurants and dishes come from a fixed dataset in `data/`, and a
 simulator moves orders from PLACED to DELIVERED. No real food or money is involved.
 
-An AI agent and web pages will follow in later modules.
+Web pages will follow in a later module.
 
 ## Local setup
 
@@ -24,8 +24,11 @@ Put the printed value in `.env` as `JWT_SECRET`. The app does not start without 
 
 ```powershell
 python -m app.seed
-uvicorn app.main:app
+uvicorn app.main:app --loop asyncio:SelectorEventLoop
 ```
+
+The `--loop` option is needed on Windows, where the chat cannot save its conversations without it.
+If you use another port, also set `PORT` to it, because Genie calls this server's own `/mcp`.
 
 - API documentation: http://127.0.0.1:8000/docs
 - MCP server: `http://127.0.0.1:8000/mcp`
@@ -54,6 +57,29 @@ $body = '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget":
 - `allergens` and `budget` are optional
 
 For a real account, use `POST /api/auth/signup`. It returns a token that lasts 7 days.
+
+## Chat with Genie
+
+Put a [Gemini API key](https://aistudio.google.com/apikey) in `.env` as `GEMINI_API_KEY` and restart
+the server. Without a key, only the chat is unavailable. Then:
+
+```powershell
+python scripts/chat_demo.py --diet veg --allergens peanut --city Bengaluru
+```
+
+It creates a test user and shows each tool call with its timing. The API behind it:
+
+- `POST /api/chat` with `{"conversation_id", "message"}` answers with Server-Sent Events: `text_delta`,
+  `text_reset`, `text`, `tool_start`, `tool_end`, `cart`, `question`, `preview`, `order`, `error` and
+  `done`. A `text_delta` is a piece of a reply that is still being written. The `text` event that
+  follows is the whole reply and replaces the pieces. `text_reset` means to drop them, because that try
+  failed or they were only notes about a search. A `question` can offer up to 3 `dishes`, each with its
+  name, restaurant and price.
+- `GET /api/chat/{conversation_id}` returns the history and any preview that waits for an answer.
+- `GET /api/orders/{id}/events` streams the order's status until it is delivered or cancelled.
+
+Genie never places an order by itself. Code shows the preview, and only a clear yes from the user,
+such as "yes", "go ahead" or "haan ji", places it. "ok" does not count.
 
 ## Connect MCP Inspector
 
@@ -106,6 +132,7 @@ The `Dockerfile` runs the app on Railway or any other container host. Set these 
 | `DATABASE_URL` | The Supabase **session pooler** URL (port 5432). `postgres://` and `postgresql://` both work. |
 | `JWT_SECRET` | A new random value of at least 32 characters, not the local one |
 | `COOKIE_SECURE` | `true` |
+| `GEMINI_API_KEY` | Your Gemini key, for the chat |
 
 On Railway, also set these in the service's settings. The `Dockerfile` is found automatically.
 
@@ -121,7 +148,8 @@ user and one order behind:
 python scripts/smoke_test.py https://YOUR-HOST
 ```
 
-Run one instance only. The rate limits and the order simulator live inside the process.
+Run one instance only. The rate limits, the order simulator and the check for one running
+chat turn per conversation live inside the process.
 
 ## Known limits
 
@@ -130,4 +158,6 @@ Run one instance only. The rate limits and the order simulator live inside the p
   confirmation id and the second confirmation, but an outside MCP client could send them on its own.
 - The dataset labels only dairy, gluten, soy, peanut, tree nut, egg and shellfish. Other allergies
   give a warning, but no dish is blocked for them.
+- Conversations are stored in the database without an end date, and they include what users typed.
+  They are sent to Google's Gemini API.
 - Anyone can create test users while `EVAL_TOKENS_ENABLED` is true. That is the default.

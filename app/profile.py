@@ -4,6 +4,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -15,6 +16,7 @@ from app.models import User
 from app.policy import normalize_allergens, normalize_diet
 
 MAX_KM_FROM_CENTRE = 50
+DIETS_BY_STRICTNESS = ("nonveg", "eggetarian", "veg", "jain")
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Address = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
@@ -163,3 +165,17 @@ def update_profile(session: Session, user_id: UUID, request: ProfileUpdate) -> P
         setattr(user, field, value)
     session.flush()
     return view_profile(session, user_id)
+
+
+def add_restriction(
+    session: Session, user_id: UUID, allergens: list[str], diet: str | None = None
+) -> Profile:
+    """Tighten the profile. Allergens are only added, and a looser diet is ignored."""
+    # Locked, so two calls at once cannot lose each other's allergens.
+    session.execute(select(User.id).where(User.id == user_id).with_for_update())
+    current = view_profile(session, user_id)
+    changes = {"allergens": [*current.allergens, *allergens]}
+    if diet is not None:
+        diets = (current.diet, _normalize({"diet": diet})["diet"])
+        changes["diet"] = max(diets, key=DIETS_BY_STRICTNESS.index)
+    return update_profile(session, user_id, ProfileUpdate(**changes))

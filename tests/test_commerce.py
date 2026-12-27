@@ -184,6 +184,36 @@ def test_hint_only_when_nothing_matched_at_all(session):
     assert search_restaurants(session, user, max_price=1).hint is None  # there was no query
 
 
+@pytest.mark.parametrize(
+    ("profile", "filters", "cuisines"),
+    [
+        ({}, {"query": "biryani"}, ["Chinese", "Desserts", "North Indian", "South Indian", "Street Food"]),
+        ({}, {"cuisine": "Biryani", "min_rating": 5}, ["Chinese", "Desserts", "North Indian", "South Indian", "Street Food"]),
+        ({"allergens": ["soy"]}, {"query": "biryani"}, ["Desserts", "North Indian", "South Indian", "Street Food"]),
+        ({}, {"query": "paneer"}, None),  # something was found
+    ],
+)
+def test_empty_search_lists_the_cuisines_on_offer(session, profile, filters, cuisines):
+    """In Pune, where no restaurant serves biryani and every Chinese dish has soy."""
+    result = search_restaurants(session, new_user(session, city="Pune", **profile), **filters)
+    assert result.available_cuisines == cuisines
+
+
+def test_available_cuisines_can_all_be_ordered(session):
+    for city in CITIES:
+        for diet, allergens in (("jain", []), ("veg", ["dairy"]), ("nonveg", ["shellfish", "soy"])):
+            user = new_user(session, city=city, diet=diet, allergens=allergens)
+            offered = search_restaurants(session, user, "no such food").available_cuisines
+            in_city = {row["cuisine"] for row in RESTAURANTS if row["city"] == city}
+            for cuisine in in_city:
+                found = search_restaurants(session, user, cuisine=cuisine).restaurants
+                assert bool(found) == (cuisine in offered)
+    user = new_user(session, city="Mumbai")
+    vegetarian = search_restaurants(session, user, "no such food", veg_only=True).available_cuisines
+    for cuisine in vegetarian:
+        assert search_restaurants(session, user, cuisine=cuisine, veg_only=True).restaurants
+
+
 def test_allergen_removals_are_reported(session):
     user = new_user(session, city="Chennai", allergens=["shellfish"])
     result = search_restaurants(session, user, "prawn curry")

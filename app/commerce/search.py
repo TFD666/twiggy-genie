@@ -170,6 +170,18 @@ def search_restaurants(
     # The first dish is the best match, so it decides where its restaurant goes.
     found.sort(key=lambda restaurant: _best_first(restaurant, restaurant.dishes[0].matched_on))
     nothing_matched = has_query and not found and removed == HiddenCounts()
+
+    def can_serve(restaurant: Restaurant) -> bool:
+        return any(
+            not dish_violations(user, dish)
+            and not (veg_only and check_dish(VEG_ONLY, dish_facts(dish)))
+            for dish in menus.get(restaurant.id, [])
+        )
+
+    available_cuisines = None
+    if not found:
+        still_open = select(Restaurant).where(Restaurant.city == city, Restaurant.is_open)
+        available_cuisines = sorted({r.cuisine for r in session.scalars(still_open) if can_serve(r)})
     return SearchResult(
         city=city,
         restaurants=found[:limit],
@@ -177,6 +189,7 @@ def search_restaurants(
         removed=removed,
         allergen_warnings=allergen_warnings(user),
         hint=NOTHING_MATCHED if nothing_matched else None,
+        available_cuisines=available_cuisines,
     )
 
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     cookie_secure: bool = True
     eval_tokens_enabled: bool = True
+    port: int = 8000  # the port this server listens on
+    mcp_url: str | None = None  # where Genie finds our MCP server, by default this server
+    gemini_api_key: SecretStr | None = None  # without it, only the chat is unavailable
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     @field_validator("database_url", "test_database_url")
     @classmethod

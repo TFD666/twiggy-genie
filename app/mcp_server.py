@@ -120,6 +120,8 @@ async def search_restaurants(
     A dish with matched_on RESTAURANT_NAME matched only the restaurant's name. It does not mean the
     place serves that food, so never present it as if it does.
     Tell the user about any allergen_warnings. If there is a hint, follow it.
+    When nothing is found, available_cuisines lists what open restaurants in the city can serve this
+    user. After two empty searches for an item, search one of those cuisines instead.
     """
     return await run_service(
         search.search_restaurants,

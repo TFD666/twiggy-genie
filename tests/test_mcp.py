@@ -3,8 +3,6 @@
 import asyncio
 import json
 import re
-import socket
-import threading
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -13,7 +11,6 @@ from uuid import UUID, uuid4
 import httpx
 import jwt
 import pytest
-import uvicorn
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import update
@@ -22,9 +19,9 @@ from app import api, auth
 from app.commerce import cart, search
 from app.config import settings
 from app.db import transaction
-from app.main import app
 from app.models import Confirmation
 from scripts import smoke_test
+from tests.live_server import live_server
 
 pytestmark = pytest.mark.usefixtures("seeded_db")
 
@@ -46,20 +43,8 @@ INTERNAL_ERROR = "INTERNAL_ERROR: Something went wrong. Please try again."
 @pytest.fixture(scope="module")
 def server(seeded_db):
     """The real app in a uvicorn thread. Yields its base URL."""
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    running = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
-    thread = threading.Thread(target=running.run)
-    thread.start()
-    deadline = time.monotonic() + 15
-    while not running.started and thread.is_alive() and time.monotonic() < deadline:
-        time.sleep(0.02)
-    assert running.started
-    yield f"http://127.0.0.1:{port}"
-    running.should_exit = True
-    thread.join(timeout=15)
-    assert not thread.is_alive()
+    with live_server() as url:
+        yield url
 
 
 @pytest.fixture(autouse=True)
@@ -219,6 +204,7 @@ def test_search_hint(call, new_token):
     found = call(new_token(), "search_restaurants", query="spicy paneer")
     assert found["restaurants"] == []
     assert "only the food name" in found["hint"] and "without a query" in found["hint"]
+    assert "South Indian" in found["available_cuisines"]
 
 
 def test_place_order_refusals(call, new_token):

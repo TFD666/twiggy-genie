@@ -367,7 +367,7 @@ def test_every_api_route_needs_a_token(client):
                 response = client.request(method, path.replace("{order_id}", str(uuid4())))
                 failed(response, 401, "NOT_AUTHENTICATED")
                 checked += 1
-    assert checked == 11
+    assert checked == 14
 
 
 @pytest.mark.parametrize("secret", [None, "too-short"])

@@ -4,10 +4,14 @@ Each handler opens its own transaction, so the commit happens before the respons
 A FastAPI "yield" dependency would commit after it, when a failure can no longer be reported.
 """
 
+import asyncio
+import json
+from collections.abc import AsyncIterator
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.auth import TOKEN_LIFETIME, create_token, login, verify_token
@@ -38,6 +42,7 @@ from app.profile import (
 from app.rate_limit import RateLimiter
 
 COOKIE_NAME = "twiggy_token"
+ORDER_POLL_SECONDS = 2  # as often as the simulator moves orders
 
 # Both count everyone together, per minute.
 eval_limiter = RateLimiter(limit=120)
@@ -46,13 +51,17 @@ signup_limiter = RateLimiter(limit=20)
 router = APIRouter(prefix="/api")
 
 
-def current_user_id(request: Request) -> UUID:
-    """The user behind the token. A bad header never falls back to the cookie."""
+def request_token(request: Request) -> str:
+    """The token of a request. A bad header never falls back to the cookie."""
     header = request.headers.get("authorization")
     if header is None:
-        return verify_token(request.cookies.get(COOKIE_NAME, ""))
+        return request.cookies.get(COOKIE_NAME, "")
     scheme, _, token = header.partition(" ")
-    return verify_token(token.strip() if scheme.lower() == "bearer" else "")
+    return token.strip() if scheme.lower() == "bearer" else ""
+
+
+def current_user_id(request: Request) -> UUID:
+    return verify_token(request_token(request))
 
 
 CurrentUser = Annotated[UUID, Depends(current_user_id)]
@@ -216,6 +225,42 @@ def get_latest_order(user_id: CurrentUser) -> OrderView:
 def get_order(user_id: CurrentUser, order_id: UUID) -> OrderView:
     with transaction() as session:
         return track_order(session, user_id, order_id)
+
+
+def event_stream(events: AsyncIterator[dict]) -> StreamingResponse:
+    """Send {"event", "data"} dicts as Server-Sent Events."""
+
+    async def lines() -> AsyncIterator[str]:
+        async for event in events:
+            data = json.dumps(event["data"], ensure_ascii=False)  # always one line
+            yield f"event: {event['event']}\ndata: {data}\n\n"
+
+    headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    return StreamingResponse(lines(), media_type="text/event-stream", headers=headers)
+
+
+@router.get("/orders/{order_id}/events")
+async def get_order_events(user_id: CurrentUser, order_id: UUID):
+    """Stream every status of the order, past ones first, until it is delivered or cancelled."""
+
+    def read() -> OrderView:
+        with transaction() as session:
+            return track_order(session, user_id, order_id)
+
+    first = await asyncio.to_thread(read)  # an unknown order is a normal 404
+
+    async def statuses() -> AsyncIterator[dict]:
+        order, sent = first, 0
+        while True:
+            for event in order.events[sent:]:
+                yield {"event": "status", "data": event.model_dump(mode="json")}
+            sent = len(order.events)
+            if order.status in ("DELIVERED", "CANCELLED"):
+                return
+            await asyncio.sleep(ORDER_POLL_SECONDS)
+            order = await asyncio.to_thread(read)
+
+    return event_stream(statuses())
 
 
 @router.post("/orders/{order_id}/cancel")

@@ -1,4 +1,7 @@
-"""The web app. Run with: uvicorn app.main:app"""
+"""The web app. Run with: uvicorn app.main:app --loop asyncio:SelectorEventLoop
+
+The loop matters on Windows, where the chat's database driver cannot use the default one.
+"""
 
 import asyncio
 import logging
@@ -13,6 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DataError, SQLAlchemyError
 from starlette.exceptions import HTTPException
 
+from app import chat
 from app.api import router
 from app.commerce.simulator import advance_due_orders
 from app.config import settings
@@ -42,7 +46,9 @@ STATUS_BY_CODE = {
     "RESTAURANT_CLOSED": 409,
     "DIFFERENT_RESTAURANT": 409,
     "CANNOT_CANCEL": 409,
+    "CHAT_BUSY": 409,
     "RATE_LIMITED": 429,
+    "CHAT_UNAVAILABLE": 503,
 }
 
 
@@ -70,19 +76,22 @@ async def run_simulator(stop: asyncio.Event) -> None:
 async def lifespan(app: FastAPI):
     mcp = create_mcp_server()
     app.state.mcp_app = mcp.streamable_http_app()
+    app.state.genie = chat.Genie()
+    if chat.has_key():
+        chat.create_model()  # loading Gemini's library takes seconds, so not during the first chat
     async with mcp.session_manager.run():
-        if not settings.simulator_enabled:
-            yield
-            return
         stop = asyncio.Event()
-        task = asyncio.create_task(run_simulator(stop))
+        task = asyncio.create_task(run_simulator(stop)) if settings.simulator_enabled else None
         yield
+        await app.state.genie.close()
         stop.set()
-        await task  # lets a running tick finish its transaction
+        if task:
+            await task  # lets a running tick finish its transaction
 
 
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
 app.include_router(router)
+app.include_router(chat.router)
 
 
 @app.get("/health")

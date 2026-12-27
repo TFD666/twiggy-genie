@@ -169,9 +169,25 @@ def test_plural_query_matches_singular_name(session, query):
     assert result.matching_dishes == 20
 
 
+def test_matching_restaurant_id_changes_nothing(session):
+    user, other = new_user(session), new_user(session)
+    for quantity, mode in ((2, "add"), (1, "add"), (0, "set")):
+        plain = add_to_cart(session, user, DOSA, quantity, mode=mode)
+        assert add_to_cart(session, other, DOSA, quantity, mode=mode, restaurant_id="R001") == plain
+
+
+def test_hint_only_when_nothing_matched_at_all(session):
+    user = new_user(session)
+    result = search_restaurants(session, user, "spicy paneer")
+    assert result.restaurants == [] and "only the food name" in result.hint
+    assert search_restaurants(session, user, "paneer").hint is None
+    assert search_restaurants(session, user, max_price=1).hint is None  # there was no query
+
+
 def test_allergen_removals_are_reported(session):
     user = new_user(session, city="Chennai", allergens=["shellfish"])
     result = search_restaurants(session, user, "prawn curry")
+    assert result.hint is None  # the removed count already explains it
     assert result.restaurants == [] and result.matching_dishes == 0
     assert result.removed.model_dump() == {"closed": 0, "diet": 0, "allergen": 23}
 
@@ -285,6 +301,11 @@ def test_add_set_and_remove(session):
     ("code", "arguments"),
     [
         ("DISH_NOT_FOUND", {"dish_id": "D9999"}),
+        ("DISH_NOT_IN_RESTAURANT", {"dish_id": DOSA, "restaurant_id": "R007"}),
+        ("DISH_NOT_IN_RESTAURANT", {"dish_id": DOSA, "restaurant_id": "R999"}),
+        ("DISH_NOT_IN_RESTAURANT", {"dish_id": DOSA, "restaurant_id": ""}),
+        ("DISH_NOT_IN_RESTAURANT",
+         {"dish_id": DOSA, "restaurant_id": "R007", "quantity": 0, "mode": "set"}),
         ("POLICY_VIOLATION", {"dish_id": UPMA}),
         ("RESTAURANT_CLOSED", {"dish_id": first_dish("R013"), "replace_cart": True}),
         ("OUTSIDE_CITY", {"dish_id": first_dish("R002"), "replace_cart": True}),

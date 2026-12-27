@@ -39,7 +39,9 @@ from app.rate_limit import RateLimiter
 
 COOKIE_NAME = "twiggy_token"
 
-eval_limiter = RateLimiter(limit=120)  # eval tokens a minute, for everyone together
+# Both count everyone together, per minute.
+eval_limiter = RateLimiter(limit=120)
+signup_limiter = RateLimiter(limit=20)
 
 router = APIRouter(prefix="/api")
 
@@ -86,6 +88,7 @@ def set_token_cookie(response: Response, token: str) -> None:
 
 @router.post("/auth/signup")
 def post_signup(body: SignupRequest, response: Response) -> SessionResponse:
+    signup_limiter.hit("everyone")
     with transaction() as session:
         user = sign_up(session, body)
         result = SessionResponse(token=create_token(user), profile=view_profile(session, user.id))

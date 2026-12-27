@@ -1,0 +1,8 @@
+.env
+.env.*
+.git
+.venv
+tests
+conftest.py
+**/__pycache__
+.pytest_cache

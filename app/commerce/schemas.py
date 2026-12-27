@@ -60,6 +60,7 @@ class SearchResult(BaseModel):
     matching_dishes: int  # safe matches in open restaurants, before the display limits
     removed: HiddenCounts
     allergen_warnings: list[str]
+    hint: str | None = None  # what to try next, when the query matched nothing at all
 
 
 class Menu(BaseModel):

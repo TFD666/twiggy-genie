@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,15 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)
     cookie_secure: bool = True
     eval_tokens_enabled: bool = True
+
+    @field_validator("database_url", "test_database_url")
+    @classmethod
+    def use_psycopg(cls, url: str | None) -> str | None:
+        """Hosts such as Railway and Supabase hand out URLs that do not name the driver."""
+        for prefix in ("postgres://", "postgresql://"):
+            if url and url.startswith(prefix):
+                return "postgresql+psycopg://" + url.removeprefix(prefix)
+        return url
 
 
 settings = Settings()

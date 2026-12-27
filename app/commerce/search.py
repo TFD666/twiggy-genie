@@ -30,6 +30,9 @@ from app.policy import (
 )
 
 DISHES_PER_RESTAURANT = 5
+NOTHING_MATCHED = (
+    "Nothing matched. Try again with only the food name, such as paneer, or without a query."
+)
 VEG_ONLY = Profile(diet="veg", allergens=frozenset(), default_budget=None)
 
 
@@ -166,12 +169,14 @@ def search_restaurants(
 
     # The first dish is the best match, so it decides where its restaurant goes.
     found.sort(key=lambda restaurant: _best_first(restaurant, restaurant.dishes[0].matched_on))
+    nothing_matched = has_query and not found and removed == HiddenCounts()
     return SearchResult(
         city=city,
         restaurants=found[:limit],
         matching_dishes=matching_dishes,
         removed=removed,
         allergen_warnings=allergen_warnings(user),
+        hint=NOTHING_MATCHED if nothing_matched else None,
     )
 
 

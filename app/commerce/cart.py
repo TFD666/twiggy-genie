@@ -127,8 +127,12 @@ def add_to_cart(
     mode: Literal["add", "set"] = "add",
     max_total: int | None = None,
     replace_cart: bool = False,
+    restaurant_id: str | None = None,
 ) -> CartView:
-    """Add to or set a dish's quantity. Setting 0 removes it."""
+    """Add to or set a dish's quantity. Setting 0 removes it.
+
+    restaurant_id is an optional check that the dish belongs to the restaurant the caller means.
+    """
     user = load_user(session, user_id)
     if mode not in ("add", "set"):
         raise CommerceError("INVALID_MODE", "The mode must be add or set.")
@@ -138,6 +142,8 @@ def add_to_cart(
     dish = load_fresh(session, select(Dish).where(Dish.id == dish_id))
     if dish is None:
         raise CommerceError("DISH_NOT_FOUND", "We could not find that dish.")
+    if restaurant_id is not None and restaurant_id != dish.restaurant_id:
+        raise CommerceError("DISH_NOT_IN_RESTAURANT", "That dish is not from that restaurant.")
 
     # The savepoint makes a refusal undo everything, even if the caller commits.
     with session.begin_nested():

@@ -47,6 +47,7 @@ class CheckedClient(TestClient):
 def fresh_limits():
     auth.login_limiter.clear()
     api.eval_limiter.clear()
+    api.signup_limiter.clear()
 
 
 @pytest.fixture
@@ -210,6 +211,16 @@ def test_failed_logins_are_limited_per_email(client):
     failed(client.post("/api/auth/login", json=other), 401, "INVALID_LOGIN")
 
 
+def test_signup_limit(client, monkeypatch):
+    assert api.signup_limiter.limit == 20
+    monkeypatch.setattr(api.signup_limiter, "limit", 2)
+    for _ in range(2):
+        assert client.post("/api/auth/signup", json=signup_body()).status_code == 200
+    response = client.post("/api/auth/signup", json=signup_body())
+    failed(response, 429, "RATE_LIMITED")
+    assert int(response.headers["retry-after"]) > 0
+
+
 def test_rate_limiter_window():
     limiter = RateLimiter(limit=2)
     limiter.hit("a", now=100)
@@ -367,6 +378,13 @@ def test_app_refuses_to_start_without_a_secret(monkeypatch, secret):
     with pytest.raises(ValidationError) as error:
         Settings(_env_file=None, database_url="postgresql://x")
     assert "jwt_secret" in str(error.value) and "too-short" not in str(error.value)
+
+
+@pytest.mark.parametrize("scheme", ["postgres", "postgresql", "postgresql+psycopg"])
+def test_database_urls_use_psycopg(scheme):
+    found = Settings(_env_file=None, database_url=f"{scheme}://u:p@host:5432/postgres")
+    assert found.database_url == "postgresql+psycopg://u:p@host:5432/postgres"
+    assert found.test_database_url is None or "+psycopg://" in found.test_database_url
 
 
 # Eval tokens

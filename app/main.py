@@ -18,6 +18,7 @@ from app.commerce.simulator import advance_due_orders
 from app.config import settings
 from app.db import engine, transaction
 from app.errors import CommerceError
+from app.mcp_server import McpEndpoint, create_mcp_server
 
 logger = logging.getLogger(__name__)
 
@@ -67,14 +68,17 @@ async def run_simulator(stop: asyncio.Event) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if not settings.simulator_enabled:
+    mcp = create_mcp_server()
+    app.state.mcp_app = mcp.streamable_http_app()
+    async with mcp.session_manager.run():
+        if not settings.simulator_enabled:
+            yield
+            return
+        stop = asyncio.Event()
+        task = asyncio.create_task(run_simulator(stop))
         yield
-        return
-    stop = asyncio.Event()
-    task = asyncio.create_task(run_simulator(stop))
-    yield
-    stop.set()
-    await task  # lets a running tick finish its transaction
+        stop.set()
+        await task  # lets a running tick finish its transaction
 
 
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
@@ -90,6 +94,10 @@ def get_health() -> dict[str, str]:
         logger.exception("Health check failed")
         raise HTTPException(503, "The database is not available.") from None
     return {"status": "ok"}
+
+
+# Last, and as one exact route: a mount would redirect /mcp or swallow our own 404 errors.
+app.add_route("/mcp", McpEndpoint(), include_in_schema=False)
 
 
 # Errors: every one has the same shape

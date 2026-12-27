@@ -29,6 +29,41 @@ flowchart TD
 | Web page | `app/static/`, `app/pages.py` | Plain HTML, CSS and JavaScript |
 | Evals | `evals/` | The 40 intents and the 15 safety tasks |
 
+## The data model
+
+```mermaid
+erDiagram
+    users ||--o| carts : has
+    users ||--o{ confirmations : gets
+    users ||--o{ orders : places
+    users ||--o{ conversations : has
+    restaurants ||--o{ dishes : serves
+    restaurants |o--o{ carts : "fills one at a time"
+    restaurants ||--o{ orders : receives
+    carts ||--o{ cart_items : holds
+    dishes ||--o{ cart_items : "is in"
+    confirmations ||--o| orders : "allows one"
+    orders ||--|{ order_items : contains
+    dishes ||--o{ order_items : "was ordered"
+    orders ||--|{ order_events : records
+```
+
+| Table | What one row is | Links and important rules |
+|---|---|---|
+| `users` | A person, with diet, allergens, city and budget | The email is unique. `is_eval` marks demo and test users |
+| `restaurants` | A place from the dataset | The description is untrusted and is never returned |
+| `dishes` | A dish from the dataset, with price and allergens | One restaurant |
+| `carts` | The one cart of a user, with the spending limit | One user, and at most one restaurant |
+| `cart_items` | A dish and its quantity | One cart and one dish, together the key |
+| `confirmations` | A preview: a copy of the cart, its fingerprint, total, stage 1 or 2, expiry and time of use | One user |
+| `orders` | An order with its total, status and address | One user, one restaurant, and one confirmation. That link is unique, so one confirmation cannot place two orders |
+| `order_items` | A dish as it was ordered, with its name and price at that time | One order and one dish |
+| `order_events` | A status and when it was reached | One order |
+| `conversations` | A chat in "Past chats": its title and times | One user. The key is the user and the chat's id |
+| `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` | What was said, and Genie's state | Made by LangGraph. Linked by a thread id built from the user and the chat, not by a foreign key |
+
+All tables are in the schema `twiggy`. Money is in whole rupees, and times are in UTC.
+
 ## Calls go one way
 
 **Genie → MCP → Commerce → Policy and Data.** Nothing calls back up.
@@ -109,7 +144,8 @@ stays until the user changes it. After a new allergy, all earlier options are fo
 
 **Options.** `show_options` takes up to four sections, one for each food. Sizes of one dish count as one, so
 six cards are six different dishes. One dish from several places appears only when the user named it. "More
-options" never repeats a card. Restaurants that serve several of the wanted foods come first, because a cart
+options" never repeats a card. When nothing at all is found, code adds real dishes the user can have instead,
+within the same diet, allergies and limit. Restaurants that serve several of the wanted foods come first, because a cart
 holds one restaurant. Code writes the note when the city does not have something.
 
 ## The guardrail layers
@@ -127,7 +163,7 @@ Each layer works without the one before it.
    impossible values.
 6. **Web page.** All text is shown as text, and the Content-Security-Policy allows no inline scripts.
 
-## Main decisions and what they cost
+## Trade-offs
 
 | Decision | Good | Price |
 |---|---|---|
@@ -176,7 +212,8 @@ Failed after:
 - 24 "Chinese food, allergic to soy" and 34 "a dessert under 150": it suggested other cuisines, but no dish.
 
 All five came after an empty search, which Genie answered in words and not with cards. The run was made with
-`python -m evals.run_intents after`. The [README](README.md#eval-results) says what limits the comparison.
+`python -m evals.run_intents after`. The [README](README.md#eval-results) says what limits the comparison,
+and shows a separate recheck of 8 requests after a fix: 6 passed.
 
 ## Known limits
 

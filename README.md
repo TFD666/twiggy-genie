@@ -18,6 +18,37 @@ On a phone: [start page](docs/screenshots/start-390.png), [options](docs/screens
 
 How it works, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Test logins
+
+These are **public test accounts**. Anyone can use them, so put nothing personal in them.
+
+| Email | Password | Profile |
+|---|---|---|
+| `veg.tester@example.com` | `twiggy-veg-2026` | Bengaluru, veg, peanut allergy |
+| `nonveg.tester@example.com` | `twiggy-nonveg-2026` | Mumbai, nonveg, no allergies |
+
+`python scripts/test_accounts.py https://YOUR-HOST` creates them through the signup API and logs in with both.
+
+There are two ways without a password. "Try a demo" on the start page makes a throwaway user, and
+`POST /api/eval/token` gives a [token](#get-a-test-token) for the API and MCP.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Dataset in PostgreSQL, 120 restaurants in 6 cities, hidden instructions never returned | Done |
+| Rules for diet, allergies and spending, checked in code at every step | Done |
+| Search, cart, preview, order, cancel and tracking, with a simulated delivery | Done |
+| Accounts, profiles and signed tokens | Done. Logging out does not revoke a token |
+| MCP server with 8 tools, for Inspector and Claude Desktop | Done |
+| Genie, the chat agent, in English and Hinglish | Done. [Two of the eight](#eval-results) rechecked requests still fail |
+| Confirm before every order, and twice above ₹2000 or the usual budget | Done |
+| Web page with live tracking, past chats and a phone layout | Done |
+| Voice input and replies read aloud | Partly. They use the browser's own speech service, so not every browser has them |
+| Evals: 40 requests with real Gemini, 15 safety tasks | Done |
+| Backup model when the daily quota is used up | Done. Real Gemini calls: one timed out and one worked |
+| Group orders, payments, real restaurants | Not done |
+
 ## Quick start
 
 You need Python 3.12 or newer and Docker. The commands are for PowerShell.
@@ -31,7 +62,8 @@ Copy-Item .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Put the printed value in `.env` as `JWT_SECRET`. The app does not start without it. Then:
+Put the printed value in `.env` as `JWT_SECRET`. The app does not start without it. [.env.example](.env.example)
+explains every setting. Then:
 
 ```powershell
 python -m app.seed
@@ -143,7 +175,23 @@ python -m evals.mcp_safety http://127.0.0.1:8000
 ```
 
 The first is the exact command of the second run. It needs a Gemini key and goes on where it stopped. All runs
-together may make 254 paid calls. The 15 [safety tasks](evals/results/mcp-safety.txt), which use no AI, all pass.
+together may make 229 paid calls. The 15 [safety tasks](evals/results/mcp-safety.txt), which use no AI, all pass.
+
+### Recheck after the fix
+
+This is **not a full run**. After an empty search, code now shows cards of real dishes that the user can have.
+Only the five failures and three requests that had passed were run again, with 11 model calls:
+[6 of 8 passed](evals/results/recheck/report.md), with 0 violations.
+
+- Fixed: 15, 20 and 24. Still passing: 1, 3 and 8.
+- 5, 10 paneer biryanis, still fails. Genie now says there is none and offers real dishes, but the scripted user
+  took the first one, 10 Vada Pav for ₹920. The check expects an order above ₹2000.
+- 34, a dessert under 150 in Hyderabad, still fails. The cheapest dish there for this user costs ₹184, and Genie
+  never shows a dish above the limit.
+
+```powershell
+python -m evals.run_intents recheck --only 5 15 20 24 34 1 3 8
+```
 
 ## Connect MCP Inspector
 
@@ -228,3 +276,14 @@ chat turn per conversation live inside the process.
 - Anyone can create test users while `EVAL_TOKENS_ENABLED` is true. That is the default. At most 20 demo
   users and 120 eval tokens can be made in a minute, and the whole site shares 60 chat messages a minute.
 - A sentence that Gemini writes can still be wrong. Previews, totals and order status are built by code.
+
+## AI usage log
+
+| Tool | What it was used for |
+|---|---|
+| Claude, in the chat app | Planning, writing the prompts for each module, and reviews |
+| Claude Code | Wrote the code, the tests and the documentation, and ran the evals |
+| Gemini, through its API | Runs inside the product, as the model behind Genie |
+| Google Stitch | The look of the web page |
+
+I made the product decisions, tested the live site and approved the steps.

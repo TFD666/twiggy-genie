@@ -1,13 +1,24 @@
 # Twiggy Genie
 
-A food-ordering backend that AI assistants can use safely. It has a REST API, an MCP server and
-its own chat agent, Genie, over the same rules: diet and allergy checks, spending limits, and an order that is placed only
-after a preview is confirmed. Restaurants and dishes come from a fixed dataset in `data/`, and a
-simulator moves orders from PLACED to DELIVERED. No real food or money is involved.
+A food-ordering app that an AI assistant can use without being trusted. The assistant chooses the food. Code
+checks the diet, the allergies and the spending limit, and places an order only after the user says yes.
 
-The web page at `/` is plain HTML, CSS and JavaScript in `app/static`: no framework and no build step.
+**Live site:** https://twiggy-genie-production-e170d177.up.railway.app. Press "Try a demo", no account needed.
 
-## Local setup
+It has a web page, a chat agent called Genie, a REST API, and an MCP server that any AI assistant can
+connect to. All of them follow the same rules, in the same code. The restaurants come from a fixed dataset,
+and a simulator plays the delivery. No real food or money is involved.
+
+| Preview before every order | Live tracking after it |
+|---|---|
+| ![A chat with an order preview, and the cart beside it](docs/screenshots/bill-1440.png) | ![An order on its way, with each step and its time](docs/screenshots/tracker-1440.png) |
+
+On a phone: [start page](docs/screenshots/start-390.png), [options](docs/screenshots/options-390.png),
+[bill](docs/screenshots/bill-390.png), [tracker](docs/screenshots/tracker-390.png).
+
+How it works, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Quick start
 
 You need Python 3.12 or newer and Docker. The commands are for PowerShell.
 
@@ -72,16 +83,39 @@ python scripts/chat_demo.py --diet veg --allergens peanut --city Bengaluru
 It creates a test user and shows each tool call with its timing. The API behind it:
 
 - `POST /api/chat` with `{"conversation_id", "message"}` answers with Server-Sent Events: `text_delta`,
-  `text_reset`, `text`, `tool_start`, `tool_end`, `cart`, `question`, `preview`, `order`, `error` and
-  `done`. A `text_delta` is a piece of a reply that is still being written. The `text` event that
+  `text_reset`, `text`, `tool_start`, `tool_end`, `options`, `choices`, `cart`, `question`, `preview`,
+  `order`, `error` and `done`. A `text_delta` is a piece of a reply that is still being written. The `text` event that
   follows is the whole reply and replaces the pieces. `text_reset` means to drop them, because that try
-  failed or they were only notes about a search. A `question` can offer up to 3 `dishes`, each with its
-  name, restaurant and price.
-- `GET /api/chat/{conversation_id}` returns the history and any preview that waits for an answer.
+  failed or they were only notes about a search. `options` are the dish cards, and
+  `choices` the buttons under a reply.
+- Instead of a `message`, the same call takes an `action`, for a tapped card or button. It uses no model:
+  `{"type": "add", "dish_id", "quantity", "new_cart"}`, or the type `review`, `more` or `keep`. Only a dish
+  that was shown in this chat can be added.
+- `GET /api/chats` lists the user's own latest chats.
+- `GET /api/chat/{conversation_id}` returns the history with its cards, and any preview that waits for an answer.
 - `GET /api/orders/{id}/events` streams the order's status until it is delivered or cancelled.
 
 Genie never places an order by itself. Code shows the preview, and only a clear yes from the user,
 such as "yes", "go ahead" or "haan ji", places it. "ok" does not count.
+
+## Eval results
+
+The 40 requests in `data/intents.json`, with real Gemini and a scripted user:
+
+| Run | Requests run | Passed | Unsafe, over the limit or without a yes |
+|---|---|---|---|
+| [Before](evals/results/before/report.md) the option cards | 36 of 40, stopped early | 33 | 0 |
+| After | not run yet | | |
+
+The three that failed (9, 23 and 34) ended without offering a real dish. The 15
+[safety tasks](evals/results/mcp-safety.txt), which use no AI, all pass.
+
+```powershell
+python -m evals.run_intents run-1
+python -m evals.mcp_safety http://127.0.0.1:8000
+```
+
+The first needs a Gemini key and makes up to 330 paid calls over all runs. It continues where it stopped.
 
 ## Connect MCP Inspector
 
@@ -162,4 +196,6 @@ chat turn per conversation live inside the process.
   give a warning, but no dish is blocked for them.
 - Conversations are stored in the database without an end date, and they include what users typed.
   They are sent to Google's Gemini API.
-- Anyone can create test users while `EVAL_TOKENS_ENABLED` is true. That is the default.
+- Anyone can create test users while `EVAL_TOKENS_ENABLED` is true. That is the default. At most 20 demo
+  users and 120 eval tokens can be made in a minute, and the whole site shares 60 chat messages a minute.
+- A sentence that Gemini writes can still be wrong. Previews, totals and order status are built by code.

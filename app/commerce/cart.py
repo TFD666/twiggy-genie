@@ -115,6 +115,12 @@ def view_cart(session: Session, user_id: UUID) -> CartView:
     if not lines:
         return CartView(allergen_warnings=warnings)
     restaurant = load_restaurant(session, cart.restaurant_id)
+    # The profile can change after a dish was added, so say which ones do not fit any more.
+    for line in lines:
+        messages = [violation.message for violation in dish_violations(user, session.get_one(Dish, line.dish_id))]
+        if restaurant.city != geo.normalize_city(user.city):
+            messages.append(f"{restaurant.name} does not deliver in your city.")
+        line.problem = " ".join(messages) or None
     return CartView(
         restaurant_id=restaurant.id,
         restaurant_name=restaurant.name,

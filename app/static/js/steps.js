@@ -1,58 +1,71 @@
-// The steps Genie takes, shown inside its reply. They fold away when the reply is done.
+// One friendly line while Genie works. Afterwards a small link opens the steps it took.
 
-import { el, plural } from "./dom.js";
+import { el } from "./dom.js";
 
-// While it runs, and afterwards.
+// None of these may say that something was added or ordered.
+const WAITING = [
+  "Genie is granting your wish",
+  "Rubbing the lamp",
+  "Peeking into the city's kitchens",
+  "Following the smell of fresh tadka",
+  "Reading the menus so you don't have to",
+  "Listening to your stomach",
+  "Looking for something worth the wait",
+  "Taking the magic carpet the short way",
+];
+const LINE_LASTS = 2600; // milliseconds
+
 const NAMES = {
-  search_restaurants: ["Searching", "Searched"],
-  get_menu: ["Opening a menu", "Opened a menu"],
-  add_to_cart: ["Changing your cart", "Changed your cart"],
-  view_cart: ["Checking your cart", "Checked your cart"],
-  preview_order: ["Preparing your order", "Prepared your order"],
-  place_order: ["Sending your order", "Sent your order"],
-  track_order: ["Checking your order", "Checked your order"],
-  cancel_order: ["Cancelling your order", "Tried to cancel"],
-  add_restriction: ["Saving to your profile", "Saved to your profile"],
-  ask_user: ["Preparing a question", "Asked you a question"],
+  search_restaurants: "Searched the menus",
+  get_menu: "Opened a menu",
+  add_to_cart: "Changed your cart",
+  view_cart: "Checked your cart",
+  preview_order: "Prepared your order",
+  place_order: "Sent your order",
+  track_order: "Checked your order",
+  cancel_order: "Asked to cancel your order",
+  add_restriction: "Saved to your profile",
 };
 
 const seconds = (ms) => (ms < 100 ? "under 0.1 s" : `${(ms / 1000).toFixed(1)} s`);
 
-// Some refusals are advice for the model, such as "NOT_ALLOWED: Search first."
-const readable = (summary) => (/^[A-Z_]+: /.test(summary) ? "that did not work, trying another way" : summary);
+// Some refusals are advice for the model, such as "NOT_CHOSEN: Show it first."
+const isRefusal = (summary) => /^[A-Z_]+: /.test(summary);
+
+let next = 0; // so two replies in a row do not start with the same line
 
 export function createSteps() {
-  const title = el("summary", {}, "Genie is thinking…");
+  const waiting = el("p", { class: "waiting" });
   const list = el("ol");
-  const element = el("details", { class: "steps working", open: true }, title, list);
-  let current; // the running step
-  let total = 0;
+  const details = el("details", { class: "steps", hidden: true }, el("summary", {}, "How Genie did this"), list);
+  let lookingFor = "";
+
+  function showNextLine() {
+    // A new element, so the fade starts again.
+    waiting.replaceChildren(el("span", {}, `${WAITING[next % WAITING.length]}…`));
+    next += 1;
+  }
+  showNextLine();
+  const timer = setInterval(showNextLine, LINE_LASTS);
 
   return {
-    element,
+    waiting,
+    details,
 
-    start({ tool, looking_for }) {
-      const [running, finished] = NAMES[tool] ?? [tool, tool];
-      const about = looking_for ? ` for ${looking_for}` : "";
-      current = { line: el("li", { class: "running" }, `${running}${about}…`), tool, name: finished + about };
-      list.append(current.line);
-      title.textContent = `${running}${about}…`;
+    start({ looking_for }) {
+      lookingFor = looking_for ? ` for ${looking_for}` : "";
     },
 
-    end({ summary, duration_ms }) {
-      const result = current.tool === "ask_user" && summary === current.name ? "" : `: ${readable(summary)}`;
-      current.line.textContent = `${current.name}${result}, ${seconds(duration_ms)}`;
-      current.line.className = "";
-      total += duration_ms;
-      title.textContent = "Genie is thinking…";
+    end({ tool, summary, duration_ms }) {
+      const name = (NAMES[tool] ?? tool) + lookingFor;
+      const line = isRefusal(summary) ? `Tried something that did not work, and went another way` : `${name}: ${summary}`;
+      list.append(el("li", {}, `${line}, ${seconds(duration_ms)}`));
     },
 
     finish() {
-      const count = list.children.length;
-      if (!count) return element.remove();
-      element.classList.remove("working");
-      element.open = false;
-      title.textContent = `${plural(count, "step")}, ${seconds(total)}`;
+      clearInterval(timer);
+      waiting.remove();
+      details.hidden = !list.children.length;
     },
   };
 }

@@ -78,6 +78,7 @@ class Line(BaseModel):
     unit_price: int
     quantity: int
     line_total: int
+    problem: str | None = None  # in a cart: why this dish no longer suits the user
 
 
 class CartView(BaseModel):

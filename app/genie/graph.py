@@ -1,8 +1,10 @@
 """The agent as an explicit graph:
 
     load_context -> model <-> tools -> confirm -> place
+                 -> act (a tapped card or button, without the model)
 
-The model chooses the food. Code shows the preview, reads the user's answer and places the order.
+The model leads the conversation, and code guards the actions. A dish enters the cart only after the user has
+seen it or gave Genie the choice, and code shows the preview, reads the yes and places the order.
 """
 
 import asyncio
@@ -34,13 +36,19 @@ from pydantic import ValidationError
 from app.db import transaction
 from app.errors import CommerceError
 from app.genie.mcp_client import ToolFailed, call_tool
+from app.genie.options import find_options, whole_number
 from app.genie.prompt import SYSTEM_PROMPT
 from app.genie.rules import (
     allowed_max_total,
+    asks_for_more,
+    drops_limit,
     ends_in_question,
+    hands_over,
     is_clear_no,
     is_clear_yes,
-    without_last_question,
+    is_vague,
+    needs_cart,
+    stated_limit,
 )
 from app.profile import Profile, add_restriction, view_profile
 
@@ -50,7 +58,8 @@ MAX_MODEL_STEPS = 8
 INDIA = timezone(timedelta(hours=5, minutes=30))
 MODEL_TIMEOUT = 30  # seconds for one model call
 RETRY_DELAYS = (2, 6)  # seconds before the second and the third try
-HISTORY_TURNS = 12  # how many of the user's latest messages the model sees
+HISTORY_TOKENS = 6000  # about how much of the earlier conversation the model sees
+EARLIER_DISHES = 30  # how many dishes from before the latest options the model sees
 
 # place_order is left out on purpose: only the place node calls it, after a clear yes.
 MODEL_TOOLS = frozenset(
@@ -60,7 +69,7 @@ MODEL_TOOLS = frozenset(
     }
 )
 LOOKUPS = {"search_restaurants", "get_menu"}
-MAX_OFFERED_DISHES = 3
+NOTE_TOOLS = LOOKUPS | {"show_options"}  # text that comes with these is only a working note
 CHANGES = ("add_to_cart", "add_restriction")  # a preview from before one of these is out of date
 PREVIEW_DESCRIPTION = (
     "Check the cart and show the user the order to approve. This does not place it. The app shows "
@@ -68,30 +77,85 @@ PREVIEW_DESCRIPTION = (
 )
 PREVIEW_REASON = {
     "type": "string",
-    "description": (
-        "One short sentence for the user, in their language: what you chose or changed, and why. The "
-        "app shows it above the preview."
-    ),
+    "description": "Optional line for the user, in their language. The app shows it above the preview.",
 }
 ASK_USER = {
     "name": "ask_user",
+    "description": "Ask the user one question and end your turn. To offer dishes, use show_options instead.",
+    "parameters": {
+        "type": "object",
+        "properties": {"question": {"type": "string", "description": "One short question."}},
+        "required": ["question"],
+    },
+}
+WISHES = {
+    "min_spice": {"type": "integer", "description": "1 to 5. Use 3 for spicy."},
+    "max_spice": {"type": "integer", "description": "1 to 5. Use 1 for light or mild."},
+    "max_total": {"type": "integer", "description": "The most the whole order may cost, in rupees."},
+    "max_eta_minutes": {"type": "integer"},
+    "min_rating": {"type": "number"},
+    "veg_only": {"type": "boolean", "description": "For a wish such as 'veg today'."},
+    "avoid": {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": "Foods the user does not want, as they appear in dish names, such as paneer.",
+    },
+}
+SHOW_OPTIONS = {
+    "name": "show_options",
     "description": (
-        "End your turn with one question. Only for when you cannot act without the answer."
+        "Show the user real dishes as cards to pick from, and end your turn. The app searches, and fills in "
+        "names, prices and places. It leaves out unsafe dishes and says what the city does not have."
     ),
     "parameters": {
         "type": "object",
         "properties": {
-            "question": {"type": "string", "description": "One short question."},
-            "dish_ids": {
-                "type": "array",
-                "items": {"type": "string"},
+            "intro": {
+                "type": "string",
                 "description": (
-                    "Up to 3 dishes to offer, by the ids that a tool returned in this turn. The app "
-                    "adds each one's name, restaurant and price below the question."
+                    "One or two friendly sentences above the cards, in the language of their latest message. The search runs "
+                    "after you write this, so do not promise that everything was found."
                 ),
             },
+            "sections": {
+                "type": "array",
+                "description": "1 to 4. One for each food the user named, otherwise usually one.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "label": {"type": "string", "description": "A short heading."},
+                        "query": {
+                            "type": "string",
+                            "description": "Words in the dish name, such as noodles. Leave out for a mood.",
+                        },
+                        "cuisine": {
+                            "type": "string",
+                            "description": (
+                                "Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian or "
+                                "Street Food. Use Desserts for something sweet."
+                            ),
+                        },
+                        "restaurant_id": {"type": "string", "description": "Only this place's menu."},
+                        "max_price": {"type": "integer", "description": "For one dish, such as cheaper."},
+                        "sort": {"type": "string", "enum": ["best", "cheapest", "fastest"]},
+                        "quantity": {"type": "integer", "description": "How many, such as 2 for two people."},
+                    },
+                    "required": ["label"],
+                },
+            },
+            "wishes": {
+                "type": "object",
+                "description": "What the user newly asked for. The app remembers it for this whole chat.",
+                "properties": WISHES,
+            },
+            "drop_wishes": {
+                "type": "array",
+                "items": {"type": "string", "enum": list(WISHES)},
+                "description": "Wishes the user took back.",
+            },
+            "more": {"type": "boolean", "description": "Leave out every dish that was already shown."},
         },
-        "required": ["question"],
+        "required": ["intro", "sections"],
     },
 }
 ADD_RESTRICTION = {
@@ -122,10 +186,12 @@ CHANGE_FAILED = (
     "NOT_SHOWN: A change just before this failed, so the preview would not be what the user asked for. "
     "Fix it, or tell the user, before you call preview_order again."
 )
-LIMIT_ADVICE = (
-    " Tell the user these numbers. Then suggest something that fits, or ask them to write a new amount "
-    "in rupees. Do not ask whether to raise the limit."
+LIMIT_ADVICE = " Only an amount that the user writes can raise the limit."
+NOT_CHOSEN = (
+    "NOT_CHOSEN: The user has not seen this dish yet, so it cannot go into the cart. Show it with "
+    "show_options and let them pick."
 )
+ONE_QUESTION = "NOT_ALLOWED: You already asked a question in this turn."
 PREVIEW_OUTDATED = " This happened after the preview, so the preview was not shown. Call preview_order again."
 GIVE_UP = (
     "Sorry, I could not work that out. Could you say it another way, for example with the name of a "
@@ -140,14 +206,25 @@ UNSURE = (
 )
 
 
+REVIEW = {"label": "Review order", "action": {"type": "review"}}
+ADD_MORE = {"label": "Add more", "action": {"type": "more"}}
+
+
 class State(TypedDict, total=False):
     messages: Annotated[list[AnyMessage], add_messages]
-    user_text: str  # the message this turn answers
+    user_text: str  # the message this turn answers, empty after a tap
+    action: dict | None  # what the user tapped instead of writing
     profile: dict
     cart: dict
+    order: dict | None  # the latest one
     preview: dict | None  # what the user must approve. Only here is the confirmation id kept
+    shown: dict[str, dict]  # every dish card of this chat, by id. Only these may enter the cart
+    latest: list[str]  # the ids of the newest cards, in the order of their numbers
+    wishes: dict  # what the user asked for in this chat, until they change it
+    handed_over: bool  # the user lets Genie choose
     model_steps: int
-    dishes: dict[str, dict]  # what tools returned in this turn, by id. Only these may be offered
+    added: bool  # this turn put something in the cart
+    offer_new_cart: bool  # the last turn offered to replace the cart
     asked: bool  # this turn only asked the user something
     previous_asked: bool  # and so did the one before
 
@@ -179,10 +256,12 @@ def emit(runtime: Runtime[Context], event: str, **data: Any) -> None:
     runtime.stream_writer({"event": event, "data": data})
 
 
-def say(runtime: Runtime[Context], text: str) -> AIMessage:
-    """Send the user a text written by code, and return it for the history."""
+def say(runtime: Runtime[Context], text: str, *choices: dict) -> AIMessage:
+    """Send the user a text written by code, with buttons if there are any. Returns it for the history."""
     emit(runtime, "text", text=text)
-    return AIMessage(text)
+    if choices:
+        emit(runtime, "choices", choices=list(choices))
+    return AIMessage(text, additional_kwargs={"choices": list(choices)} if choices else {})
 
 
 # load_context
@@ -203,64 +282,239 @@ def public_profile(profile: Profile) -> dict:
     return profile.model_dump(mode="json", include=fields)
 
 
+def spoken_action(action: dict, shown: dict[str, dict]) -> str:
+    """A tap as a message of the user, so the conversation reads like one."""
+    dish = shown.get(action.get("dish_id"))
+    match action["type"]:
+        case "add" if action.get("new_cart"):
+            return "Start a new cart"
+        case "add" if dish:
+            count = f"{action['quantity']} × " if action["quantity"] > 1 else ""
+            return f"Add {count}{dish['name']} from {dish['restaurant']}"
+        case "review":
+            return "Review order"
+        case "more":
+            return "Add more"
+        case "keep":
+            return "Keep my cart"
+    return "Add this dish"
+
+
+async def latest_order_or_none(mcp: ClientSession) -> dict | None:
+    try:
+        return await call_tool(mcp, "track_order", {})
+    except ToolFailed:
+        return None  # there is none yet, and a failure here must not stop the chat
+
+
 async def load_context(state: State, runtime: Runtime[Context]) -> State:
-    """Start a turn with the real cart and profile, so "make it two" works."""
+    """Start a turn with the real cart, order and profile, so "make it two" works."""
 
     def read_profile() -> dict:
         with transaction() as session:
             return public_profile(view_profile(session, runtime.context.user_id))
 
-    cart = await call_tool(runtime.context.mcp, "view_cart", {})
+    mcp, text, action = runtime.context.mcp, state["user_text"], state.get("action")
+    wishes = dict(state.get("wishes", {}))
+    if (limit := stated_limit(text)) is not None:
+        wishes["max_total"] = limit
+    elif drops_limit(text):
+        wishes.pop("max_total", None)
+    asked = state.get("asked", False)
+    shown = state.get("shown", {})
     return {
-        "cart": cart,
-        "dishes": dishes_in("view_cart", cart),
+        "action": action,
+        "cart": await call_tool(mcp, "view_cart", {}),
+        "order": await latest_order_or_none(mcp),
         "profile": await asyncio.to_thread(read_profile),
         "messages": [
             *unanswered_calls(state.get("messages", [])),
-            HumanMessage(state["user_text"]),
+            HumanMessage(spoken_action(action, shown) if action else text),
         ],
         "preview": None,
+        "shown": shown,
+        "latest": state.get("latest", []),
+        "wishes": wishes,
+        # "Surprise me", a question about it, "nonveg": the choice is still Genie's.
+        "handed_over": hands_over(text) or (asked and state.get("handed_over", False)),
         "model_steps": 0,
-        "previous_asked": state.get("asked", False),
+        "added": False,
+        "previous_asked": asked,
         "asked": False,
     }
+
+
+def after_context(state: State) -> Literal["act", "model"]:
+    return "act" if state["action"] else "model"
+
+
+# act: what a tap does, without the model
+
+
+async def act(state: State, runtime: Runtime[Context]) -> Command[Literal["confirm", "__end__"]]:
+    """Do what the user tapped. The dish is checked like one the model adds."""
+    action, cart = state["action"], state["cart"]
+    call = timed_call(runtime)
+    update: dict = {"offer_new_cart": False}
+    try:
+        if action["type"] == "review":
+            preview = await call("preview_order", {})
+            update |= {"messages": [show_preview(runtime, preview)], "preview": preview}
+            return Command(goto="confirm", update=update)
+        if action["type"] == "more":
+            message, found = await more_from_the_same_place(state, runtime)
+            update |= found
+        elif action["type"] == "keep":
+            message = say(runtime, "Okay, your cart stays as it is.")
+        elif action["dish_id"] not in state["shown"]:
+            message = say(runtime, "I can only add dishes from the cards in this chat. What would you like to see?")
+        else:
+            dish = state["shown"][action["dish_id"]]
+            arguments = {
+                "dish_id": dish["id"],
+                "quantity": action["quantity"],
+                "max_total": state["wishes"].get("max_total"),
+                "replace_cart": action["new_cart"],
+            }
+            cart = await call("add_to_cart", arguments)
+            emit(runtime, "cart", **cart)
+            text = f"Added {action['quantity']} × {dish['name']}. Your cart is now ₹{cart['total']}."
+            message = say(runtime, text, REVIEW, ADD_MORE)
+            update["cart"] = cart
+    except ToolFailed as error:
+        if error.code == "DIFFERENT_RESTAURANT":
+            message = offer_new_cart(runtime, cart, state["shown"][action["dish_id"]], action["quantity"])
+            update["offer_new_cart"] = True
+        else:
+            advice = " Write a new amount to change it." if "above your limit of" in error.message else ""
+            message = say(runtime, error.message + advice)
+    return Command(goto=END, update=update | {"messages": [message]})
+
+
+def offer_new_cart(runtime: Runtime[Context], cart: dict, dish: dict, quantity: int) -> AIMessage:
+    add = {"type": "add", "dish_id": dish["id"], "quantity": quantity, "new_cart": True}
+    text = (
+        f"Your cart has food from {cart['restaurant_name']}, and {dish['name']} is from {dish['restaurant']}. "
+        "One order can only come from one place."
+    )
+    return say(
+        runtime, text,
+        {"label": "Start a new cart", "action": add}, {"label": "Keep my cart", "action": {"type": "keep"}},
+    )
+
+
+async def more_from_the_same_place(state: State, runtime: Runtime[Context]) -> tuple[AIMessage, dict]:
+    """A cart holds one restaurant, so more food for it has to come from there."""
+    cart = state["cart"]
+    if not cart["items"]:
+        return say(runtime, "Your cart is empty. What are you in the mood for?"), {}
+    section = {"label": cart["restaurant_name"], "restaurant_id": cart["restaurant_id"]}
+    try:
+        return await present(state, runtime, "Here is what else they make.", [section], more=True)
+    except ToolFailed:
+        return say(runtime, f"{cart['restaurant_name']} has nothing else that fits.", REVIEW), {}
+
+
+async def present(
+    state: State, runtime: Runtime[Context], intro: str, sections: list[dict], more: bool
+) -> tuple[AIMessage, dict]:
+    """Search, show the cards, and return the message and what changed in the state."""
+    said = " ".join(m.text for m in state["messages"] if isinstance(m, HumanMessage))
+    call = timed_call(runtime)
+    sections = await find_options(call, sections, state["wishes"], state["shown"], more, said)
+    options = {"intro": intro, "sections": sections}
+    emit(runtime, "options", **options)
+    cards = [card for section in sections for card in section["dishes"]]
+    # The newest go last, so the model sees them last too.
+    known = {id: card for id, card in state["shown"].items() if id not in {card["id"] for card in cards}}
+    found = {"shown": known | {card["id"]: card for card in cards}, "latest": [card["id"] for card in cards]}
+    return AIMessage(intro, additional_kwargs={"options": options}), found
 
 
 # model
 
 
 def with_reason(preview_tool: dict) -> dict:
-    """preview_order as the model sees it, with a reason that only Genie uses."""
+    """preview_order as the model sees it, with a line for the user that only Genie uses."""
     schema = preview_tool["parameters"]
     parameters = schema | {
         "properties": {"reason": PREVIEW_REASON} | schema["properties"],
-        "required": [*schema.get("required", []), "reason"],
     }
     return preview_tool | {"description": PREVIEW_DESCRIPTION, "parameters": parameters}
 
 
-def offered_tools(mcp_tools: list[dict], may_ask: bool) -> list[dict]:
+def offered_tools(mcp_tools: list[dict]) -> list[dict]:
     tools = [
         with_reason(tool) if tool["name"] == "preview_order" else tool
         for tool in mcp_tools
         if tool["name"] in MODEL_TOOLS
     ]
-    return [*tools, ADD_RESTRICTION, *([ASK_USER] if may_ask else [])]
+    return [SHOW_OPTIONS, *tools, ADD_RESTRICTION, ASK_USER]
+
+
+def must_ask(state: State) -> bool:
+    """Whether the message asks for nothing at all. Code decides this, and the model words the question."""
+    if state["previous_asked"] or state["model_steps"] > 0:
+        return False
+    empty = not state["cart"]["items"]
+    return is_vague(state["user_text"]) or (empty and needs_cart(state["user_text"]))
+
+
+def dish_line(dish: dict, number: int | None = None) -> str:
+    facts = [
+        dish["name"], dish["restaurant"], f"₹{dish['price']}", dish["veg_type"],
+        f"spice {dish['spice_level']}/5", f"rated {dish['rating']}",
+        f"{dish['eta_minutes']} min" if dish["eta_minutes"] else None,
+        f"allergens: {', '.join(dish['allergens']) or 'none listed'}", f"id {dish['id']}",
+    ]
+    return (f"{number}. " if number else "- ") + ", ".join(fact for fact in facts if fact)
+
+
+def situation(state: State) -> str:
+    """What is true right now, so the model can answer about it without a tool."""
+    shown, latest = state["shown"], state["latest"]
+    earlier = [dish for id, dish in shown.items() if id not in latest][-EARLIER_DISHES:]
+    cheapest = min(shown.values(), key=lambda dish: dish["price"], default=None)
+    latest_message = [m.text for m in state["messages"] if isinstance(m, HumanMessage)][-1]
+    order = state["order"] and {
+        key: state["order"][key] for key in ("id", "restaurant_name", "status", "total", "placed_at", "eta_minutes")
+    } | {"items": [f"{item['quantity']} x {item['name']}" for item in state["order"]["items"]]}
+    parts = [
+        "Right now",
+        f"Profile: {as_json(state['profile'])}",
+        f"Wishes in this chat: {as_json(state['wishes']) if state['wishes'] else 'none yet'}",
+        "Newest options, as numbered on the cards:",
+        *([dish_line(shown[id], number) for number, id in enumerate(latest, 1)] or ["none yet"]),
+        *(["Shown earlier:", *map(dish_line, earlier)] if earlier else []),
+        *([f"Cheapest of all these: {dish_line(cheapest)}"] if earlier else []),
+        f"Cart: {as_json(state['cart']) if state['cart']['items'] else 'empty'}",
+        f"Latest order: {as_json(order) if order else 'none'}",
+        f"Reply in the language of the user's latest message: {json.dumps(latest_message[:200], ensure_ascii=False)}",
+    ]
+    return "\n".join(parts)
+
+
+def recent(messages: list[AnyMessage]) -> list[AnyMessage]:
+    """The latest turns that fit. Search results from earlier turns are left out, because they are old."""
+    turns = [i for i, message in enumerate(messages) if isinstance(message, HumanMessage)]
+    current = turns[-1]
+    messages = [
+        message.model_copy(update={"content": "(old result)"})
+        if i < current and isinstance(message, ToolMessage) and message.name in LOOKUPS
+        else message
+        for i, message in enumerate(messages)
+    ]
+    start, size = current, 0
+    for turn, end in zip(reversed(turns[:-1]), reversed(turns[1:]), strict=True):
+        size += sum(len(message.text) + len(str(getattr(message, "tool_calls", ""))) for message in messages[turn:end])
+        if size / 4 > HISTORY_TOKENS:  # about four letters to a token
+            break
+        start = turn
+    return messages[start:]
 
 
 def model_input(state: State) -> list[AnyMessage]:
-    """The prompt with the current cart and profile, then the latest turns, unchanged."""
-    prompt = (
-        f"{SYSTEM_PROMPT}\nProfile: {as_json(state['profile'])}\nCart now: {as_json(state['cart'])}"
-    )
-    if state["previous_asked"]:
-        prompt += (
-            "\nYou asked a question last time. Do not ask another one: act, or explain. To offer an "
-            "alternative, preview it instead of asking."
-        )
-    messages = state["messages"]
-    turns = [i for i, message in enumerate(messages) if isinstance(message, HumanMessage)]
-    return [SystemMessage(prompt), *messages[turns[-HISTORY_TURNS:][0] :]]
+    return [SystemMessage(f"{SYSTEM_PROMPT}\n{situation(state)}"), *recent(state["messages"])]
 
 
 async def stream_answer(runtime: Runtime[Context], model: Any, state: State) -> AIMessage:
@@ -271,8 +525,7 @@ async def stream_answer(runtime: Runtime[Context], model: Any, state: State) -> 
         async for chunk in model.astream(model_input(state)):
             answer = chunk if answer is None else answer + chunk
             delta = chunk.text if sent else chunk.text.lstrip()
-            # After a question the reply may still be rejected, so the user sees only the final text.
-            if delta and not state["previous_asked"]:
+            if delta:
                 emit(runtime, "text_delta", text=delta)
                 sent = True
     except BaseException:
@@ -282,11 +535,11 @@ async def stream_answer(runtime: Runtime[Context], model: Any, state: State) -> 
     return message_chunk_to_message(answer)
 
 
-async def ask_model(runtime: Runtime[Context], state: State, **options: Any) -> AIMessage:
+async def ask_model(runtime: Runtime[Context], state: State) -> AIMessage:
     """One answer from the model. Tries again when it is overloaded, too slow or cut off."""
     usage = runtime.context.usage
-    tools = offered_tools(runtime.context.mcp_tools, may_ask=not state["previous_asked"])
-    model = runtime.context.model.bind_tools(tools, **options)
+    options = {"tool_choice": "ask_user"} if must_ask(state) else {}
+    model = runtime.context.model.bind_tools(offered_tools(runtime.context.mcp_tools), **options)
     for delay in (*RETRY_DELAYS, None):
         usage.model_calls += 1
         try:
@@ -308,32 +561,24 @@ async def ask_model(runtime: Runtime[Context], state: State, **options: Any) -> 
 
 def is_note(message: AIMessage) -> bool:
     """Whether the text only accompanies a search. The model writes working notes there."""
-    return bool(message.tool_calls) and all(call["name"] in LOOKUPS for call in message.tool_calls)
+    return bool(message.tool_calls) and all(call["name"] in NOTE_TOOLS for call in message.tool_calls)
 
 
 async def model(state: State, runtime: Runtime[Context]) -> State:
     steps = state["model_steps"] + 1
     answer = await ask_model(runtime, state)
-
-    def asks() -> bool:  # a question in plain text counts as one too
-        return not answer.tool_calls and ends_in_question(answer.text)
-
-    if state["previous_asked"] and asks():
-        did_nothing = isinstance(state["messages"][-1], HumanMessage)
-        if did_nothing:
-            steps += 1
-            answer = await ask_model(runtime, state, tool_choice="any")
-        if asks():  # keep what it explained, without the second question
-            text = without_last_question(answer.text.strip()) or GIVE_UP
-            return {"messages": [say(runtime, text)], "model_steps": steps}
     text = answer.text.strip()
     if not answer.tool_calls and not text:
         return {"messages": [say(runtime, GIVE_UP)], "model_steps": steps}
     if text and not is_note(answer):
         emit(runtime, "text", text=text)
-    elif text and not state["previous_asked"]:  # then its pieces were already sent
+    elif text:  # its pieces were already sent
         emit(runtime, "text_reset")
-    return {"messages": [answer], "model_steps": steps, "asked": asks()}
+    if not answer.tool_calls and state["added"] and state["cart"]["items"]:
+        emit(runtime, "choices", choices=[REVIEW, ADD_MORE])
+        answer.additional_kwargs["choices"] = [REVIEW, ADD_MORE]
+    asked = not answer.tool_calls and ends_in_question(text)
+    return {"messages": [answer], "model_steps": steps, "asked": asked}
 
 
 def after_model(state: State) -> Literal["tools", "__end__"]:
@@ -350,59 +595,55 @@ def as_json(result: dict) -> str:
     return json.dumps(result, ensure_ascii=False, separators=(",", ":"))
 
 
-def dishes_in(name: str, result: dict) -> dict[str, dict]:
-    """The dishes in a result that the user could order, by id. An old order's prices do not count."""
-    match name:
-        case "search_restaurants":
-            menus = [(place["name"], place["dishes"]) for place in result["restaurants"]]
-        case "get_menu" if result["restaurant"]["is_open"]:
-            menus = [(result["restaurant"]["name"], result["dishes"])]
-        case "view_cart" | "add_to_cart" | "preview_order":
-            items = [
-                {
-                    "id": item["dish_id"],
-                    "name": item["name"],
-                    "price": item["unit_price"],
-                    "veg_type": item["veg_type"],
-                }
-                for item in result["items"]
-            ]
-            menus = [(result["restaurant_name"], items)]
-        case _:
-            menus = []
-    return {
-        dish["id"]: {
-            "name": dish["name"],
-            "restaurant": restaurant,
-            "price": dish["price"],
-            "veg_type": dish["veg_type"],
-        }
-        for restaurant, dishes in menus
-        for dish in dishes
-    }
+def new_wishes(state: State, arguments: dict) -> dict:
+    """The wishes of this chat with the model's changes. Everything it does not mention stays."""
+    known, asked = state["wishes"], arguments.get("wishes") or {}
+    # 0 and "" are how the model leaves something out.
+    given = {key: value for key, value in asked.items() if key in WISHES and value}
+    avoid = [str(food) for food in given.pop("avoid", []) if food]
+    for key, value in given.items():
+        if key != "veg_only" and not (isinstance(value, (int, float)) and value > 0):
+            raise ValueError(f"{key} is not a positive number")
+
+    dropped = set(arguments.get("drop_wishes") or []) - {"max_total"}  # only the user's words lift the limit
+    if asked.get("veg_only") is False:
+        dropped.add("veg_only")
+    wishes = {key: value for key, value in known.items() if key not in dropped} | given
+    if "max_total" in given:
+        wishes["max_total"] = allowed_max_total(given["max_total"], state["user_text"], known.get("max_total"))
+    if avoid:
+        wishes["avoid"] = list(dict.fromkeys([*known.get("avoid", []), *avoid]))
+    if wishes.get("min_spice", 0) > wishes.get("max_spice", 5):  # "something lighter" after "spicy"
+        wishes.pop("min_spice" if "max_spice" in given else "max_spice")
+    return wishes
 
 
-def ask_user(state: State, arguments: dict) -> dict:
-    """Check the model's question, and look up the dishes it offers."""
-    if state["previous_asked"]:
-        raise ToolFailed("NOT_ALLOWED: You asked last time. Act or explain instead.")
+async def show_options(state: State, runtime: Runtime[Context], arguments: dict) -> tuple[AIMessage, dict]:
+    """Show the dishes the model asked for. Changes the wishes too, even when nothing is found."""
+    intro = str(arguments.get("intro") or "").strip() or "Here is what I found."
+    try:
+        state["wishes"] = new_wishes(state, arguments)
+        more = arguments.get("more") is True or asks_for_more(state["user_text"])
+        sections = [dict(section) for section in arguments.get("sections") or []] or [{"label": "Options"}]
+        return await present(state, runtime, intro, sections, more)
+    except (TypeError, ValueError, AttributeError):
+        raise ToolFailed("INVALID_INPUT: The sections or the wishes have the wrong form.") from None
+
+
+def ask_user(arguments: dict, already_asked: bool) -> str:
+    if already_asked:
+        raise ToolFailed(ONE_QUESTION)
     question = str(arguments.get("question") or "").strip()
     if not question:
         raise ToolFailed("INVALID_INPUT: The question is empty.")
-    ids = arguments.get("dish_ids") or []
-    if not isinstance(ids, list) or len(ids) > MAX_OFFERED_DISHES:
-        raise ToolFailed(f"INVALID_INPUT: Send dish_ids as a list of at most {MAX_OFFERED_DISHES} ids.")
-    ids = [str(id) for id in ids]
-    if unknown := [id for id in ids if id not in state["dishes"]]:
-        raise ToolFailed(
-            f"NOT_ALLOWED: No search or open menu returned {unknown} in this turn. Search first."
-        )
-    return {"question": question, "dishes": [state["dishes"][id] for id in dict.fromkeys(ids)]}
+    return question
 
 
-def question_text(question: str, dishes: list[dict]) -> str:
-    offers = [f"- {dish['name']} from {dish['restaurant']}: ₹{dish['price']}" for dish in dishes]
-    return "\n".join([question, *offers])
+def was_chosen(state: State, arguments: dict) -> bool:
+    """Whether this dish may enter the cart: the user has seen it, has it already, or let Genie choose."""
+    in_order = state["order"]["items"] if state["order"] else []
+    seen = {*state["shown"], *(item["dish_id"] for item in (*state["cart"]["items"], *in_order))}
+    return state["handed_over"] or arguments.get("dish_id") in seen
 
 
 async def save_restriction(user_id: UUID, arguments: dict) -> dict:
@@ -428,26 +669,22 @@ async def run_tool(
     state: State, runtime: Runtime[Context], name: str, arguments: dict, change_failed: bool
 ) -> dict:
     """Run one tool the model asked for, or raise ToolFailed."""
-    if name == "ask_user":
-        return ask_user(state, arguments)
     if name == "add_restriction":
         return await save_restriction(runtime.context.user_id, arguments)
     if name not in MODEL_TOOLS:
         raise ToolFailed(f"NOT_ALLOWED: There is no tool {name}. Only the user's yes places an order.")
     if name == "preview_order" and change_failed:
         raise ToolFailed(CHANGE_FAILED)
-    if name == "preview_order":
-        reason = " ".join(str(arguments.get("reason") or "").split())
-        if not reason:
-            raise ToolFailed("INVALID_INPUT: Give the reason, one sentence on what you chose and why.")
-        arguments = {key: value for key, value in arguments.items() if key != "reason"}
+    if name == "add_to_cart" and not was_chosen(state, arguments):
+        raise ToolFailed(NOT_CHOSEN)
+    arguments = {key: value for key, value in arguments.items() if key != "reason"}
     if name in ("add_to_cart", "preview_order"):
-        max_total = allowed_max_total(
-            arguments.get("max_total"), state["user_text"], state["cart"].get("max_total")
-        )
-        arguments = arguments | {"max_total": max_total}
-    result = await call_tool(runtime.context.mcp, name, arguments)
-    return result | {"reason": reason} if name == "preview_order" else result
+        limit = state["wishes"].get("max_total") or state["cart"].get("max_total")
+        max_total = allowed_max_total(arguments.get("max_total"), state["user_text"], limit)
+        arguments |= {"max_total": max_total if max_total is not None else limit}
+    if name == "add_to_cart":  # emptying the cart needs the user's yes to that offer
+        arguments["replace_cart"] = bool(arguments.get("replace_cart")) and state.get("offer_new_cart", False)
+    return await call_tool(runtime.context.mcp, name, arguments)
 
 
 def looking_for(name: str, arguments: dict) -> str | None:
@@ -461,8 +698,7 @@ def summarize(name: str, result: dict) -> str:
     """One readable line about a result, for the user."""
     match name:
         case "search_restaurants":
-            places = len(result["restaurants"])
-            return f"{result['matching_dishes']} matching dishes, showing {places} restaurants"
+            return f"{result['matching_dishes']} matching dishes"
         case "get_menu":
             return f"{len(result['dishes'])} dishes at {result['restaurant']['name']}"
         case "add_to_cart" | "view_cart":
@@ -476,7 +712,7 @@ def summarize(name: str, result: dict) -> str:
             return "Order placed" if result["status"] == "PLACED" else "Needs a second yes"
         case "add_restriction":
             return f"Saved: {', '.join([result['diet'], *result['allergens']])}"
-    return "Asked you a question"
+    return "Done"
 
 
 async def timed(
@@ -499,36 +735,58 @@ async def timed(
         emit(runtime, "tool_end", tool=name, summary=summary, duration_ms=duration)
 
 
+def timed_call(runtime: Runtime[Context]):
+    """Calls MCP tools for code, and tells the user about each one."""
+
+    async def call(name: str, arguments: dict) -> dict:
+        running = call_tool(runtime.context.mcp, name, arguments)
+        return await timed(runtime, name, running, looking_for(name, arguments))
+
+    return call
+
+
 async def tools(state: State, runtime: Runtime[Context]) -> State:
     """Run the model's tool calls one at a time, in order."""
     state = dict(state)
     answers: list[AnyMessage] = []
-    preview = question = None
+    preview = question = options = conflict = None
     reason = ""
     change_failed = False
     for call in state["messages"][-1].tool_calls:
-        name, status = call["name"], "success"
+        name, arguments, status = call["name"], call["args"], "success"
         try:
-            running = run_tool(state, runtime, name, call["args"], change_failed)
-            result = await timed(runtime, name, running, looking_for(name, call["args"]))
-            content = as_json(result)
-            state["dishes"] = state["dishes"] | dishes_in(name, result)
-            if name in ("add_to_cart", "view_cart"):
-                state["cart"] = result
-                emit(runtime, "cart", **result)
-            elif name == "add_restriction":
-                state["profile"] = result
-                state["dishes"] = {}  # found before the restriction, so they may be unsafe now
-            elif name == "preview_order":
-                reason = result.pop("reason")
-                preview = result
-            elif name in ("track_order", "cancel_order"):
-                emit(runtime, "order", **result)
+            if name == "show_options":  # its searches are shown as steps
+                options, found = await show_options(state, runtime, arguments)
+                state |= found
+                notes = [section["note"] for section in options.additional_kwargs["options"]["sections"]]
+                content = as_json({"cards_shown": len(state["latest"]), "missing": [note for note in notes if note]})
             elif name == "ask_user":
-                question = result
+                question = ask_user(arguments, question is not None)
+                content = "Asked."
+            else:
+                running = run_tool(state, runtime, name, arguments, change_failed)
+                result = await timed(runtime, name, running, looking_for(name, arguments))
+                content = as_json(result)
+                if name in ("add_to_cart", "view_cart"):
+                    state["cart"] = result
+                    emit(runtime, "cart", **result)
+                if name == "add_to_cart":
+                    state["added"] = True
+                    if result.get("max_total"):
+                        state["wishes"] = state["wishes"] | {"max_total": result["max_total"]}
+                elif name == "add_restriction":
+                    state["profile"] = result
+                    state["shown"], state["latest"] = {}, []  # they may be unsafe now
+                elif name == "preview_order":
+                    preview, reason = result, " ".join(str(arguments.get("reason") or "").split())
+                elif name in ("track_order", "cancel_order"):
+                    state["order"] = result
+                    emit(runtime, "order", **result)
         except ToolFailed as error:
             content, status = str(error), "error"
             change_failed = change_failed or name in CHANGES
+            if error.code == "DIFFERENT_RESTAURANT" and arguments.get("dish_id") in state["shown"]:
+                conflict = state["shown"][arguments["dish_id"]], whole_number(arguments.get("quantity"), 1, 50)
             if "above your limit of" in content:
                 content += LIMIT_ADVICE
         if name in CHANGES and preview:
@@ -538,21 +796,26 @@ async def tools(state: State, runtime: Runtime[Context]) -> State:
 
     asked = question is not None and preview is None  # a preview already waits for an answer
     if preview:
-        emit(runtime, "text", text=reason)
-        answers.append(AIMessage(f"{reason}\n\n{show_preview(runtime, preview).text}"))
-    elif asked:
-        text = question_text(question["question"], question["dishes"])
-        emit(runtime, "question", text=text, dishes=question["dishes"])
-        answers.append(AIMessage(text))
+        if reason:
+            emit(runtime, "text", text=reason)
+        text = show_preview(runtime, preview).text
+        answers.append(AIMessage(f"{reason}\n\n{text}" if reason else text))
+    elif conflict and not options:
+        answers.append(offer_new_cart(runtime, state["cart"], *conflict))
+    elif options or asked:
+        if options:
+            answers.append(options)
+        if asked:
+            emit(runtime, "question", text=question)
+            answers.append(AIMessage(question))
     elif state["model_steps"] >= MAX_MODEL_STEPS:
         answers.append(say(runtime, GIVE_UP))
-    return {
+    kept = ("cart", "profile", "order", "shown", "latest", "wishes", "added")
+    return {key: state[key] for key in kept} | {
         "messages": answers,
-        "cart": state["cart"],
-        "profile": state["profile"],
-        "dishes": state["dishes"],
         "preview": preview,
         "asked": asked,
+        "offer_new_cart": conflict is not None and not options and not preview,
     }
 
 
@@ -604,12 +867,14 @@ def confirm(
 ) -> Command[Literal["place", "load_context", "__end__"]]:
     """Wait for the user. This node runs again from its first line when they answer."""
     answer = interrupt(public_preview(state["preview"]))
+    if isinstance(answer, dict):  # a tap on something else than yes or no
+        return Command(goto="load_context", update={"user_text": "", "action": answer, "preview": None})
     if is_clear_yes(answer):
         return Command(goto="place", update={"messages": [HumanMessage(answer)]})
     if is_clear_no(answer):
         messages = [HumanMessage(answer), say(runtime, KEPT)]
         return Command(goto=END, update={"messages": messages, "preview": None})
-    return Command(goto="load_context", update={"user_text": answer, "preview": None})
+    return Command(goto="load_context", update={"user_text": answer, "action": None, "preview": None})
 
 
 async def latest_order(runtime: Runtime[Context]) -> str:
@@ -665,12 +930,13 @@ async def place(
 def build_graph(checkpointer: BaseCheckpointSaver):
     graph = StateGraph(State, context_schema=Context)
     graph.add_node(load_context)
+    graph.add_node(act)
     graph.add_node(model)
     graph.add_node(tools)
     graph.add_node(confirm)
     graph.add_node(place)
     graph.add_edge(START, "load_context")
-    graph.add_edge("load_context", "model")
+    graph.add_conditional_edges("load_context", after_context)
     graph.add_conditional_edges("model", after_model)
     graph.add_conditional_edges("tools", after_tools)
     return graph.compile(checkpointer=checkpointer)

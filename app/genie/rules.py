@@ -39,11 +39,93 @@ def ends_in_question(text: str) -> bool:
     return re.search(r"\?\W*$", text) is not None
 
 
-def without_last_question(text: str) -> str:
-    """The text up to the questions it ends with, which can leave nothing."""
-    while ends_in_question(text):
-        text = re.sub(r"[^.!?।\n]*\?\W*$", "", text).rstrip()
-    return text
+# A message made only of these words gives nothing to search with. Words such as "surprise", "choose",
+# "recommend" and "anything" are missing on purpose: they hand the decision to Genie, so it should act.
+WISHES = frozenset(  # at least one is needed, because "very good" alone is praise and "accha" means okay
+    "something food meal eat hungry breakfast brunch lunch dinner supper snack snacks "
+    "kuch kuchh khana khaana bhook bhookh bhuk कुछ खाना भूख लंच डिनर नाश्ता".split()
+)
+FILLER = WISHES | frozenset(
+    "nice good tasty yummy delicious accha acha achha achchha badhiya अच्छा "
+    "hi hello hey genie i im id am we us me my a an some to for get give bring find want wanna need would "
+    "like love can could you order please pls plz really very so just feel feeling craving "
+    "mujhe mujhko hume humein main mai hai hain hoon hu ho lagi raha rahi chahiye chaiye khaane khane ka "
+    "ki ke ko mangwa manga mangao do dena de khila khilao dedo karo kar karna yaar bhai bahut sa "
+    "मुझे मैं है हूँ लगी चाहिए खाने का की के को दो दे मंगाओ मंगवा खिला बहुत सा".split()
+)
+
+
+def is_vague(text: str) -> bool:
+    """Whether the message says only that the user wants food, such as "something nice"."""
+    words = set(_plain(text).split())
+    return words <= FILLER and not words.isdisjoint(WISHES)
+
+
+COUNT = (
+    r"(?:[1-9]|[1-4]\d|50|one|two|three|four|five|six|seven|eight|nine|ten|a\s?couple|"
+    r"ek|do|teen|char|chaar|paanch|panch|एक|दो|तीन|चार|पांच|पाँच)"
+)
+IT = r"(?:it|that|this|them|those|these|isko|isse|ise|usko|use|इसे|इसको|उसे)"
+KARO = r"(?:kar\s?do|kardo|karo|kar\s?dena|kar\s?dijiye|कर\s?दो|करो)"
+CART_EDITS = re.compile(
+    rf"(?:make|keep|set)\s{IT}\s(?:to\s)?{COUNT}"  # make it two
+    rf"|(?:double|triple)(?:\s{IT})?(?:\s{KARO})?|{IT}\sdouble\s{KARO}"  # double it, double kar do
+    rf"|(?:(?:add|get|give\sme|i\swant)\s)?(?:{COUNT}\smore|another|another\sone)(?:\sof\s{IT})?"  # one more
+    rf"|(?:aur|और)\s{COUNT}(?:\s(?:add|de|daal|dal|दे))?(?:\s(?:{KARO}|do|dena|दो))?"  # aur ek
+    rf"|{COUNT}\s(?:aur|और)(?:\s(?:add|de|daal|dal|दे))?(?:\s(?:{KARO}|do|dena|दो))?"  # ek aur
+    rf"|{IT}\s{COUNT}\s{KARO}|{COUNT}\s{KARO}"  # isko do kar do
+    rf"|remove\s(?:{IT}|{COUNT})|{COUNT}\s(?:less|fewer)|{COUNT}\s(?:kam|कम)\s{KARO}"  # one less
+)
+
+
+def needs_cart(text: str) -> bool:
+    """Whether the message only edits what is in the cart, such as "make it two"."""
+    words = re.sub(r"^(?:ok|okay|and|please|pls|actually)\s|\s(?:please|pls|yaar|bhai)$", "", _plain(text))
+    return CART_EDITS.fullmatch(words) is not None
+
+
+# The user gives the choice to Genie. Only then may a dish that was never shown enter the cart.
+HANDED_OVER = re.compile(
+    r"\bsurprise (?:me|us)\b|\bdealers choice\b|\b(?:your|ur) (?:choice|call|pick)\b|\b(?:its )?up to you\b"
+    r"|\b(?:you|u|genie) (?:can |just |please )?(?:choose|pick|decide|select)\b"
+    r"|\b(?:choose|pick|decide) (?:something |anything |one |a dish )?for (?:me|us)\b"
+    r"|\bwhat ?ever (?:you|u|they) (?:like|want|recommend|suggest|think)\b"
+    r"|\banything (?:is fine|works|will do|you like|you want)\b"
+    r"|\b(?:aap|tum|tu|genie) (?:hi )?(?:choose|decide|select|pick|chuno|chun lo)\b|\b(?:tumhari|aapki|teri) marzi\b"
+    r"|\bjo (?:bhi )?(?:tumhe|aapko|tujhe) (?:accha|acha|theek|sahi) lage\b|\bkuch bhi (?:chalega|le aao|mangwa do|mangao)\b"
+)
+NEGATED = re.compile(r"\b(?:dont|do not|never|not|no|mat|nahi|nahin|without)\b")
+
+
+def hands_over(text: str) -> bool:
+    """Whether the user lets Genie choose, such as "surprise me". "Don't surprise me" does not."""
+    words = _plain(text)
+    match = HANDED_OVER.search(words)
+    return match is not None and not NEGATED.search(words[: match.start()])
+
+
+def asks_for_more(text: str) -> bool:
+    """Whether the user wants other options than the ones they have seen."""
+    return bool(
+        re.search(
+            r"\b(?:more|other|another|different|new) (?:\w+ ){0,2}(?:options?|choices?|places?|dish(?:es)?|restaurants?|ones)\b"
+            r"|\b(?:something|anything|what) else\b|\b(?:show|tell|give) (?:me )?more\b"
+            r"|\baur (?:kuch |options? |bhi )?(?:dikhao|dikha do|batao|bata do|options?)\b|\bkuch aur\b|^more$",
+            _plain(text),
+        )
+    )
+
+
+def drops_limit(text: str) -> bool:
+    """Whether the user takes back their price limit, such as "forget the budget"."""
+    return bool(
+        re.search(
+            r"\b(?:no|any|forget|ignore|remove|drop|without)(?: \w+)? (?:limit|budget|price)\b"
+            r"|\b(?:price|budget|cost|money) (?:does ?nt|does not|is ?nt|is not|no) (?:matter|a problem|an issue|problem|issue)\b"
+            r"|\b(?:paise|paison|budget) ki (?:koi )?(?:tension|chinta|fikar) (?:nahi|mat)\b",
+            _plain(text),
+        )
+    )
 
 
 CURRENCY = r"(?:₹|(?:rs|inr|rupees?|rupaye|rupaiye)(?![a-z])\.?)"

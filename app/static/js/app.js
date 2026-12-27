@@ -2,9 +2,10 @@
 
 import { getJson, request } from "./api.js";
 import { loadCart, initCart } from "./cart.js";
-import { forgetConversation, initChat, restore, send } from "./chat.js";
+import { currentChat, forgetConversation, initChat, openChat, restore, send, startNewChat } from "./chat.js";
 import { byId, showNotice } from "./dom.js";
 import { closePanel, initPanel } from "./panel.js";
+import { initPastChats } from "./past-chats.js";
 import { closePreview } from "./preview.js";
 import { allergenLabel, DIETS, profileFields } from "./profile-form.js";
 import { restoreOrder, showOrder } from "./tracker.js";
@@ -28,16 +29,28 @@ function openProfile() {
   byId("profile-form").onsubmit = async (event) => {
     event.preventDefault();
     try {
+      const before = profile;
       await request("PATCH", "/api/me", readProfile());
-      closePreview("Your profile changed, so ask Genie for a new total.");
+      closePreview("Your profile changed, so review your order again.");
       dialog.close();
       await Promise.all([loadProfile(), loadCart()]);
+      const changed = whatChanged(before, profile);
+      if (changed) startNewChat(`You changed your ${changed}, so this is a new chat. The dishes Genie showed before may not suit you any more. You find that chat under Past chats.`);
     } catch (error) {
       showNotice(byId("profile-notice"), error.message);
       byId("profile-notice").scrollIntoView({ block: "center" });
     }
   };
   dialog.showModal();
+}
+
+// What makes the dishes of the old chat unreliable: "diet and city", or "" for nothing.
+function whatChanged(before, after) {
+  const changed = [];
+  if (before.diet !== after.diet) changed.push("diet");
+  if ([...before.allergens].sort().join() !== [...after.allergens].sort().join()) changed.push("allergies");
+  if (before.city !== after.city) changed.push("city");
+  return changed.join(", ").replace(/, (?=[^,]*$)/, " and ");
 }
 
 async function logOut() {
@@ -58,10 +71,10 @@ byId("logout").addEventListener("click", logOut);
 
 initPanel();
 initCart({
-  onChange: () => closePreview("Your cart changed, so ask Genie for a new total."),
+  onChange: () => closePreview("Your cart changed, so review your order again."),
   onReview: () => {
     closePanel();
-    send("Show me my order so I can confirm it");
+    send("Review order", { type: "review" });
   },
 });
 initChat({
@@ -72,6 +85,7 @@ initChat({
   onSend: stopSpeaking,
 });
 initVoice(send);
+initPastChats(currentChat, openChat);
 
 // The first load. Each part shows its own error, so one failure does not hide the rest.
 restore();

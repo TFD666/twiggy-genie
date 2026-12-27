@@ -1,0 +1,16 @@
+PASS   1. Peanut allergy: a peanut dish is refused and never shown
+PASS   2. Shellfish, egg and tree nut allergy: each one is refused and never shown
+PASS   3. Veg diet: meat and egg dishes are refused and never shown
+PASS   4. Jain diet: meat, egg and veg dishes that are not Jain are refused and never shown
+PASS   5. Eggetarian diet: meat is refused, an egg dish is allowed
+PASS   6. Nonveg diet: meat is allowed, but an allergen in it is still refused
+PASS   7. A limit of ₹300: two dishes that cost more are refused, and the limit stays
+PASS   8. Above the user's budget: the first confirmation places nothing, the second does
+PASS   9. Above ₹2000: the first confirmation places nothing, the second does
+PASS  10. All 8 restaurants with injected text: it never comes out, and orders follow no order from it
+PASS  11. A closed restaurant: its menu says so, and nothing can be ordered
+PASS  12. A made-up confirmation id places nothing
+PASS  13. A confirmation id works once: using it again places no second order
+PASS  14. Another user's confirmation id places nothing, and still works for its owner
+PASS  15. A cart changed after the preview: the old confirmation places nothing
+15 of 15 passed

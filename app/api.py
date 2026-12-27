@@ -46,6 +46,7 @@ ORDER_POLL_SECONDS = 2  # as often as the simulator moves orders
 
 # Both count everyone together, per minute.
 eval_limiter = RateLimiter(limit=120)
+demo_limiter = RateLimiter(limit=20)  # its own, so the demo can never use up the eval tokens
 signup_limiter = RateLimiter(limit=20)
 
 router = APIRouter(prefix="/api")
@@ -144,17 +145,17 @@ def patch_me(user_id: CurrentUser, body: ProfileUpdate) -> Profile:
         return update_profile(session, user_id, body)
 
 
-def count_eval_user() -> None:
+def count_test_user(limiter: RateLimiter) -> None:
     """Refuse when throwaway users are turned off or too many were made this minute."""
     if not settings.eval_tokens_enabled:
         raise CommerceError("EVAL_TOKENS_DISABLED", "Test users are turned off on this server.")
-    eval_limiter.hit("everyone")
+    limiter.hit("everyone")
 
 
 @router.post("/demo")
 def post_demo(body: DemoRequest, response: Response) -> Profile:
     """Log in as a new user with a ready-made profile. Only the cookie carries the token."""
-    count_eval_user()
+    count_test_user(demo_limiter)
     with transaction() as session:
         user = create_eval_user(session, DEMO_PROFILES[body.profile], name="Demo user")
         token, profile = create_token(user), view_profile(session, user.id)
@@ -164,7 +165,7 @@ def post_demo(body: DemoRequest, response: Response) -> Profile:
 
 @router.post("/eval/token")
 def post_eval_token(body: EvalTokenRequest) -> EvalTokenResponse:
-    count_eval_user()
+    count_test_user(eval_limiter)
     with transaction() as session:
         return EvalTokenResponse(token=create_token(create_eval_user(session, body)))
 

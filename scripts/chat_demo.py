@@ -22,6 +22,12 @@ def show(event: str, data: dict, streamed: bool) -> None:
             print()
         case "text" | "question" | "preview":
             print(f"Genie: {data['text']}")
+        case "options":
+            print(f"Genie: {data['intro']}")
+            for section in data["sections"]:
+                print(f"  {section['label']}: {section['note'] or ''}")
+                for dish in section["dishes"]:
+                    print(f"  {dish['number']}. {dish['name']}, ₹{dish['price']}, {dish['restaurant']}")
         case "tool_end":
             print(f"  [{data['tool']}, {data['duration_ms']} ms] {data['summary']}")
         case "error":

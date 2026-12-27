@@ -122,6 +122,18 @@ class Confirmation(Base):
     used_at: Mapped[datetime | None]
 
 
+class Conversation(Base):
+    """A chat in the user's list. What was said is in the checkpoint tables."""
+
+    __tablename__ = "conversations"
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey(User.id), primary_key=True)
+    id: Mapped[str] = mapped_column(primary_key=True)  # made by the page, so only unique for one user
+    title: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 ORDER_STATUS_CHECK = (
     "status IN ('PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED')"
 )

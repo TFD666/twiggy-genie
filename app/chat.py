@@ -3,10 +3,11 @@
 import asyncio
 import logging
 import time
+from datetime import datetime
 from collections.abc import AsyncIterator
 from dataclasses import asdict
 from functools import lru_cache
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Request
@@ -16,20 +17,25 @@ from langgraph.types import Command
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
-from pydantic import BaseModel, StringConstraints
-from sqlalchemy import make_url
+from pydantic import BaseModel, Field, StringConstraints, model_validator
+from sqlalchemy import func, make_url, select
+from sqlalchemy.dialects.postgresql import insert
 
 from app.api import CurrentUser, event_stream, request_token
 from app.config import settings
+from app.db import transaction
 from app.errors import CommerceError
 from app.genie import mcp_client
 from app.genie.graph import Context, ModelBusy, Usage, build_graph, is_note
-from app.models import SCHEMA
+from app.models import SCHEMA, Conversation
 from app.rate_limit import RateLimiter
 
 logger = logging.getLogger(__name__)
 
 chat_limiter = RateLimiter(limit=20)  # messages a minute, per user
+site_limiter = RateLimiter(limit=60)  # and for the whole site, because every message costs money
+
+PAST_CHATS = 30  # how many the list shows
 
 router = APIRouter(prefix="/api")
 
@@ -54,6 +60,7 @@ def create_model() -> Any:
         model=settings.gemini_model,
         api_key=settings.gemini_api_key,
         vertexai=False,
+        thinking_level="low",  # one step above the lowest: better replies, and not slower
         max_retries=1,
         require_finish_signal=True,  # a reply that was cut off is an error, not an answer
     )
@@ -99,18 +106,18 @@ class Genie:
         await asyncio.gather(*self._running.values(), return_exceptions=True)
         await self._pool.close()
 
-    def start_turn(self, thread_id: str, user_id: UUID, token: str, message: str) -> asyncio.Queue:
+    def start_turn(self, thread_id: str, user_id: UUID, token: str, answer: str | dict) -> asyncio.Queue:
         """Run one turn in its own task, so a lost connection cannot stop it halfway through."""
         if thread_id in self._running:
             raise CommerceError("CHAT_BUSY", "Genie is still answering your last message.")
         events: asyncio.Queue = asyncio.Queue()
         self._running[thread_id] = asyncio.create_task(
-            self._run_turn(thread_id, user_id, token, message, events)
+            self._run_turn(thread_id, user_id, token, answer, events)
         )
         return events
 
     async def _run_turn(
-        self, thread_id: str, user_id: UUID, token: str, message: str, events: asyncio.Queue
+        self, thread_id: str, user_id: UUID, token: str, answer: str | dict, events: asyncio.Queue
     ) -> None:
         started = time.monotonic()
         usage = Usage()
@@ -122,7 +129,9 @@ class Genie:
                     user_id, mcp, await mcp_client.list_tools(mcp), create_model(), usage
                 )
                 waiting = (await graph.aget_state(config)).interrupts
-                turn = Command(resume=message) if waiting else {"user_text": message}
+                tapped = isinstance(answer, dict)
+                new = {"user_text": "" if tapped else answer, "action": answer if tapped else None}
+                turn = Command(resume=answer) if waiting else new
                 async for event in graph.astream(
                     turn, config, context=context, stream_mode="custom"
                 ):
@@ -149,17 +158,41 @@ ConversationId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}
 Message = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 
+class ChatAction(BaseModel):
+    """A tapped card or button. It needs no model."""
+
+    type: Literal["add", "review", "more", "keep"]
+    dish_id: Annotated[str, Field(max_length=20)] | None = None
+    quantity: int = Field(1, ge=1, le=50)
+    new_cart: bool = False  # empty a cart from another restaurant first
+
+
 class ChatRequest(BaseModel):
     conversation_id: ConversationId
-    message: Message
+    message: Message | None = None
+    action: ChatAction | None = None
+
+    @model_validator(mode="after")
+    def one_of_both(self) -> "ChatRequest":
+        if (self.message is None) == (self.action is None):
+            raise ValueError("Send a message or an action.")
+        return self
 
 
 class ChatMessage(BaseModel):
     role: str
     text: str
+    options: dict | None = None  # the cards that came with it
+    choices: list[dict] | None = None  # and the buttons
 
 
-class Conversation(BaseModel):
+class ChatSummary(BaseModel):
+    id: str
+    title: str
+    updated_at: datetime
+
+
+class ConversationView(BaseModel):
     messages: list[ChatMessage]
     preview: dict | None  # what still waits for a yes or a no
 
@@ -169,15 +202,41 @@ def thread_id_of(user_id: UUID, conversation_id: str) -> str:
     return f"{user_id}:{conversation_id}"
 
 
+def remember_chat(user_id: UUID, conversation_id: str, message: str | None) -> None:
+    """Keep the chat in the user's list, named after its first message."""
+    title = " ".join((message or "New chat").split())[:60]
+    row = insert(Conversation).values(user_id=user_id, id=conversation_id, title=title)
+    with transaction() as session:
+        session.execute(
+            row.on_conflict_do_update(index_elements=["user_id", "id"], set_={"updated_at": func.now()})
+        )
+
+
+@router.get("/chats")
+def get_chats(user_id: CurrentUser) -> list[ChatSummary]:
+    """The user's own latest chats, the newest first."""
+    with transaction() as session:
+        chats = session.scalars(
+            select(Conversation)
+            .where(Conversation.user_id == user_id)
+            .order_by(Conversation.updated_at.desc())
+            .limit(PAST_CHATS)
+        )
+        return [ChatSummary(id=chat.id, title=chat.title, updated_at=chat.updated_at) for chat in chats]
+
+
 @router.post("/chat")
 async def post_chat(request: Request, user_id: CurrentUser, body: ChatRequest):
     """Send a message. Answers with Server-Sent Events, always ending with "done"."""
     if not has_key():
         raise CommerceError("CHAT_UNAVAILABLE", "The chat is not set up on this server.")
     chat_limiter.hit(str(user_id))
+    site_limiter.hit("everyone")
+    answer = body.message or body.action.model_dump()
     events = request.app.state.genie.start_turn(
-        thread_id_of(user_id, body.conversation_id), user_id, request_token(request), body.message
+        thread_id_of(user_id, body.conversation_id), user_id, request_token(request), answer
     )
+    await asyncio.to_thread(remember_chat, user_id, body.conversation_id, body.message)
 
     async def stream() -> AsyncIterator[dict]:
         while (event := await events.get()) is not None:
@@ -189,17 +248,22 @@ async def post_chat(request: Request, user_id: CurrentUser, body: ChatRequest):
 @router.get("/chat/{conversation_id}")
 async def get_chat(
     request: Request, user_id: CurrentUser, conversation_id: Annotated[ConversationId, Path()]
-) -> Conversation:
+) -> ConversationView:
     graph = await request.app.state.genie.graph()
     config = {"configurable": {"thread_id": thread_id_of(user_id, conversation_id)}}
     state = await graph.aget_state(config)
     messages = [
-        ChatMessage(role="user" if isinstance(message, HumanMessage) else "assistant", text=text)
+        ChatMessage(
+            role="user" if isinstance(message, HumanMessage) else "assistant",
+            text=text,
+            options=message.additional_kwargs.get("options"),
+            choices=message.additional_kwargs.get("choices"),
+        )
         for message in state.values.get("messages", [])
         if isinstance(message, (HumanMessage, AIMessage))
         and (text := message.text.strip())
         and not (isinstance(message, AIMessage) and is_note(message))
     ]
-    return Conversation(
+    return ConversationView(
         messages=messages, preview=state.interrupts[0].value if state.interrupts else None
     )

@@ -6,7 +6,9 @@ body {
   grid-template-areas:
     "header header"
     "chat panel";
+  height: 100vh;
   height: 100dvh;
+  overflow: hidden; /* only the chat and the side panel scroll */
 }
 
 .skip {
@@ -59,7 +61,9 @@ body {
 
 #panel {
   grid-area: panel;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-left: 1px solid var(--line);
   background: var(--surface);
 }
@@ -85,6 +89,21 @@ dialog {
   color: var(--ink);
 }
 
+#chats {
+  display: grid;
+  gap: 0.5rem;
+}
+
+#chats button {
+  width: 100%;
+  text-align: left;
+}
+
+#chats [aria-current] {
+  border-color: var(--leaf);
+  background: var(--leaf-tint);
+}
+
 dialog::backdrop {
   background: rgb(28 42 32 / 55%);
 }
@@ -100,8 +119,18 @@ dialog::backdrop {
     padding: 0.5rem 1rem 0.25rem;
   }
 
-  #new-chat {
+  #header {
+    gap: 0.25rem 0.5rem;
+  }
+
+  #past-chats {
     margin-left: auto;
+  }
+
+  #past-chats,
+  #new-chat {
+    padding-inline: 0.75rem;
+    font-size: var(--small);
   }
 
   .profile {

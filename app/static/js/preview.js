@@ -2,6 +2,7 @@
 // The buttons just send "yes" and "no" as chat messages. The server decides what they mean.
 
 import { serverNow } from "./api.js";
+import { bill, priceTimes } from "./bill.js";
 import { el, rupees, vegMark } from "./dom.js";
 
 const SECOND_REASONS = {
@@ -21,8 +22,8 @@ export function createPreview(preview, answer) {
   const card = el("section", { class: `preview${isSecond ? " second" : ""}`, "aria-label": isSecond ? "Second confirmation" : "Order preview" },
     isSecond ? secondHeading(preview) : el("h3", {}, `Your order from ${preview.restaurant_name}`),
     el("ul", { class: "lines" }, ...preview.items.map((item) =>
-      el("li", {}, vegMark(item.veg_type), el("span", { class: "grow" }, `${item.quantity} × ${item.name}`), el("span", { class: "money" }, rupees(item.line_total))))),
-    el("p", { class: "total" }, el("span", {}, "Total"), el("span", { class: "money" }, rupees(preview.total))),
+      el("li", {}, vegMark(item.veg_type), el("span", { class: "grow" }, item.name, el("small", {}, priceTimes(item))), el("span", { class: "money" }, rupees(item.line_total))))),
+    bill(preview.total),
     el("dl", {},
       el("dt", {}, "Deliver to"), el("dd", {}, preview.delivery_address),
       el("dt", {}, "Arrives in"), el("dd", {}, `About ${preview.eta_minutes} minutes`)),
@@ -36,7 +37,7 @@ export function createPreview(preview, answer) {
 
   waiting = { preview, card, note, buttons: [yes, no] };
   const lifetime = Date.parse(preview.expires_at) - serverNow();
-  waiting.timer = setTimeout(closePreview, Math.max(0, lifetime), "This preview has expired. Ask Genie to show it again.");
+  waiting.timer = setTimeout(closePreview, Math.max(0, lifetime), "This preview has expired. Review your order again.");
   return card;
 }
 

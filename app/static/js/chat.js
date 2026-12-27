@@ -1,7 +1,8 @@
 // The conversation: sending messages, showing the streamed reply, and restoring it on reload.
 
 import { ApiError, getJson, readEvents, request } from "./api.js";
-import { announce, byId, el, rupees, showNotice, vegMark } from "./dom.js";
+import { announce, byId, el, showNotice } from "./dom.js";
+import { createChoices, createOptions, optionsAsText } from "./options.js";
 import { closePreview, createPreview, isSameOrder } from "./preview.js";
 import { createSteps } from "./steps.js";
 
@@ -46,20 +47,24 @@ export function initChat(callbacks) {
       send(input.value);
     }
   });
-  byId("new-chat").addEventListener("click", startNewChat);
+  byId("new-chat").addEventListener("click", () => startNewChat());
 }
 
 // Showing messages
 
-function scrollToEnd() {
+// Show the end of the newest message, or its start when it is taller than the window.
+function showNewest() {
   const scroller = byId("scroller");
-  scroller.scrollTop = scroller.scrollHeight;
+  const newest = log.lastElementChild;
+  if (!newest) return;
+  const top = newest.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  scroller.scrollTop = Math.min(scroller.scrollHeight, top - 8);
 }
 
 function addToLog(element) {
   byId("empty").hidden = true;
   log.append(element);
-  scrollToEnd();
+  showNewest();
   return element;
 }
 
@@ -68,16 +73,6 @@ const addUserMessage = (text) =>
 
 const addReply = (...children) =>
   addToLog(el("article", { class: "reply", "aria-label": "Genie" }, ...children));
-
-function dishButton(dish, offered) {
-  // The name alone, unless two restaurants offer the same dish.
-  const isUnique = offered.filter((other) => other.name === dish.name).length === 1;
-  const message = isUnique ? dish.name : `${dish.name} from ${dish.restaurant}`;
-  return el("button", { type: "button", onclick: () => send(message) },
-    vegMark(dish.veg_type),
-    el("span", { class: "grow" }, el("strong", {}, dish.name), el("small", {}, dish.restaurant)),
-    el("span", { class: "money" }, rupees(dish.price)));
-}
 
 // Tell people who listen instead of look.
 function say(text) {
@@ -88,12 +83,13 @@ function say(text) {
 // One reply, built from the events of the stream.
 function createReply() {
   const steps = createSteps();
-  const element = addReply(steps.element);
+  const element = addReply(steps.waiting, steps.details);
+  const add = (...children) => steps.waiting.before(...children); // the waiting line stays last
   let draft = null; // text that is still being written
 
   const handlers = {
     text_delta({ text }) {
-      if (!draft) element.append((draft = el("p")));
+      if (!draft) add((draft = el("p")));
       draft.textContent += text;
     },
     text_reset() {
@@ -102,7 +98,7 @@ function createReply() {
     },
     text({ text }) {
       handlers.text_reset();
-      element.append(el("p", {}, text));
+      add(el("p", {}, text));
       say(text);
     },
     tool_start: steps.start,
@@ -110,16 +106,16 @@ function createReply() {
       steps.end(step);
       if (step.tool === "add_restriction") listeners.onProfileChange();
     },
-    question({ text, dishes }) {
+    question: ({ text }) => handlers.text({ text }),
+    options(options) {
       handlers.text_reset();
-      const lines = text.split("\n");
-      const question = lines.slice(0, lines.length - dishes.length).join("\n"); // the rest lists the dishes
-      element.append(el("p", {}, question), el("div", { class: "dishes" }, ...dishes.map((dish) => dishButton(dish, dishes))));
-      say(text);
+      add(el("p", {}, options.intro), createOptions(options, send));
+      say(optionsAsText(options));
     },
+    choices: ({ choices }) => add(createChoices(choices, send)),
     preview(preview) {
       handlers.text_reset();
-      element.append(createPreview(preview, send));
+      add(createPreview(preview, send));
       say(preview.text);
     },
     cart: () => listeners.onCart(),
@@ -133,12 +129,12 @@ function createReply() {
     element,
     handle({ name, data }) {
       handlers[name]?.(data);
-      scrollToEnd();
+      showNewest();
     },
     finish() {
       handlers.text_reset();
       steps.finish();
-      scrollToEnd();
+      showNewest();
     },
   };
 }
@@ -151,7 +147,8 @@ function setBusy(controller) {
   byId("send").disabled = Boolean(controller);
 }
 
-export async function send(text) {
+// Send what the user wrote, or an action with the text of the card or button they tapped.
+export async function send(text, action) {
   text = text.trim();
   if (!text || stream) return;
   const controller = new AbortController();
@@ -161,12 +158,15 @@ export async function send(text) {
   const typed = input.value;
   input.value = "";
   const reopenPreview = closePreview("Answered.");
+  const oldOffers = [...log.querySelectorAll(".offers")]; // buttons belong to the newest reply only
+  oldOffers.forEach((offers) => (offers.hidden = true));
   const message = addUserMessage(text);
   const reply = createReply();
+  announce("Genie is working on it");
   let accepted = false;
   let done = false;
   try {
-    const body = { conversation_id: conversationId, message: text };
+    const body = { conversation_id: conversationId, ...(action ? { action } : { message: text }) };
     const response = await request("POST", "/api/chat", body, controller.signal);
     accepted = true;
     for await (const event of readEvents(response)) {
@@ -181,8 +181,9 @@ export async function send(text) {
     } else {
       message.remove(); // Genie never got it, so everything goes back to how it was
       reply.element.remove();
-      input.value = typed || text;
+      input.value = action ? typed : typed || text;
       reopenPreview();
+      oldOffers.forEach((offers) => (offers.hidden = false));
       byId("empty").hidden = log.children.length > 0;
       showNotice(notice, error instanceof ApiError ? error.message : "Something went wrong. Please try again.");
     }
@@ -202,11 +203,23 @@ function clearChat() {
   closePreview("");
   log.replaceChildren();
   showNotice(notice, "");
+  byId("new-chat-reason").hidden = true;
 }
 
-function startNewChat() {
+export const currentChat = () => conversationId;
+
+export function openChat(id) {
+  localStorage.setItem(STORAGE_KEY, id);
+  conversationId = id;
+  restore();
+}
+
+export function startNewChat(reason = "") {
   clearChat();
   conversationId = newConversationId();
+  byId("new-chat-reason").textContent = reason;
+  byId("new-chat-reason").hidden = !reason;
+  announce(reason || "New chat");
   byId("empty").hidden = false;
   input.focus();
 }
@@ -230,16 +243,19 @@ export async function restore() {
 
 function showHistory(messages, preview, cart) {
   byId("empty").hidden = messages.length > 0;
-  for (const { role, text } of messages) {
-    if (role === "user") addUserMessage(text);
-    else addReply(el("p", {}, text));
-  }
+  messages.forEach(({ role, text, options, choices }, index) => {
+    if (role === "user") return addUserMessage(text);
+    const isLast = index === messages.length - 1;
+    addReply(el("p", {}, text),
+      options ? createOptions(options, send) : null,
+      choices && isLast ? createChoices(choices, send) : null);
+  });
   if (preview) {
     // The last message ends with the preview as text. Show the card instead.
     log.lastElementChild.remove();
     const reason = messages.at(-1).text.replace(preview.text, "").trim();
     addReply(reason ? el("p", {}, reason) : null, createPreview(preview, send));
-    if (!isSameOrder(preview, cart)) closePreview("Your cart changed, so ask Genie for a new total.");
+    if (!isSameOrder(preview, cart)) closePreview("Your cart changed, so review your order again.");
   } else if (messages.at(-1)?.role === "user") {
     showNotice(notice, "Genie may still be answering.", { label: "Check again", run: restore });
   }

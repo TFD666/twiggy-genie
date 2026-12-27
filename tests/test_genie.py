@@ -38,8 +38,9 @@ from app.genie.rules import (
     ends_in_question,
     is_clear_no,
     is_clear_yes,
+    is_vague,
+    needs_cart,
     stated_limit,
-    without_last_question,
 )
 from app.models import Confirmation, Dish, Order, Restaurant, User
 from app.profile import add_restriction
@@ -51,6 +52,8 @@ DOSA = "D0001"  # R001 in Bengaluru, 343, veg, no allergens
 IDLI = "D0005"  # R001, 286, veg
 UPMA = "D0003"  # R001, 343, veg, gluten and tree_nut
 CHICKEN = "D0002"  # R001, 286, nonveg
+SEEN = {DOSA, IDLI, UPMA, CHICKEN}
+was_chosen = graph.was_chosen
 create_real_model = chat.create_model.__wrapped__  # without its cache
 NO_TLS = {"verify": False}  # plain local HTTP, so loading certificates would only cost time
 
@@ -143,7 +146,9 @@ class Chat:
         self.output = ""
 
     def post(self, message):
-        body = {"conversation_id": self.conversation, "message": message}
+        """Send a text, or a dict for a tapped card or button."""
+        kind = "action" if isinstance(message, dict) else "message"
+        body = {"conversation_id": self.conversation, kind: message}
         return httpx.post(
             f"{self.server.url}/api/chat", json=body, headers=self.headers, timeout=60, **NO_TLS
         )
@@ -189,8 +194,14 @@ def model(monkeypatch):
     monkeypatch.setattr(chat, "create_model", lambda: model)
     monkeypatch.setattr(settings, "gemini_api_key", SecretStr("not-a-real-key"))
     monkeypatch.setattr(graph, "RETRY_DELAYS", (0, 0))
+    # As if cards had shown these four. tests/test_options.py tests the rule itself, without this.
+    monkeypatch.setattr(
+        graph, "was_chosen", lambda state, args: args.get("dish_id") in SEEN or was_chosen(state, args)
+    )
     api.eval_limiter.clear()
+    api.demo_limiter.clear()
     chat.chat_limiter.clear()
+    chat.site_limiter.clear()
     return model
 
 
@@ -304,20 +315,20 @@ def test_allowed_max_total(requested, message, cart_limit, sent):
 
 
 @pytest.mark.parametrize(
-    ("message", "is_question", "rest"),
+    ("message", "is_question"),
     [
-        ("Which one?", True, ""),
-        ("Saved. What would you like? 😊", True, "Saved."),
-        ('It has soy. Want "idli"? Or dosa?', True, "It has soy."),
-        ("Soy hai isliye nahi milega. Aap kuch aur lenge?", True, "Soy hai isliye nahi milega."),
-        ("क्या चाहिए?", True, ""),
-        ("Hungry? Here is a dosa.", False, "Hungry? Here is a dosa."),
-        ("Saved.", False, "Saved."),
-        ("", False, ""),
+        ("Which one?", True),
+        ("Saved. What would you like? 😊", True),
+        ('It has soy. Want "idli"? Or dosa?', True),
+        ("Soy hai isliye nahi milega. Aap kuch aur lenge?", True),
+        ("क्या चाहिए?", True),
+        ("Hungry? Here is a dosa.", False),
+        ("Saved.", False),
+        ("", False),
     ],
 )
-def test_questions_at_the_end(message, is_question, rest):
-    assert ends_in_question(message) == is_question and without_last_question(message) == rest
+def test_questions_at_the_end(message, is_question):
+    assert ends_in_question(message) == is_question
 
 
 @pytest.mark.parametrize(
@@ -512,8 +523,8 @@ def test_model_never_gets_place_order(new_chat, model):
     # The script itself wrote these two into the history, so they are not a leak.
     model.inputs.clear()
     for offered in model.tools:
-        assert set(offered) == graph.MODEL_TOOLS | {"add_restriction", "ask_user"}
-        assert len(offered) == 9 and "place_order" not in offered
+        assert set(offered) == graph.MODEL_TOOLS | {"add_restriction", "ask_user", "show_options"}
+        assert len(offered) == 10 and "place_order" not in offered
 
 
 def test_cart_change_after_a_preview_drops_it(new_chat, model):
@@ -606,109 +617,109 @@ def test_a_number_the_user_writes_raises_the_limit(new_chat, model):
 # Questions and restrictions
 
 
-ASK = ("ask_user", {"question": "Sweet or savoury?"})
+INTENTS = json.loads((Path(__file__).parent.parent / "data" / "intents.json").read_text("utf-8"))
 
 
-def test_two_questions_in_a_row_are_impossible(new_chat, model):
+@pytest.mark.parametrize(
+    "message",
+    [
+        "something nice", "Something nice!", "order something", "get me something good", "I want food",
+        "i'm hungry", "I am very hungry", "Hungry", "order food please", "get me some food", "lunch",
+        "I want lunch", "order dinner for me", "something tasty to eat", "I'd like something good",
+        "some snacks please", "hi, I want to order some food", "I feel like something nice",
+        "kuch accha", "kuch accha khila do", "mujhe kuch khana hai", "khana order karo", "bhook lagi hai",
+        "bahut bhookh lagi hai yaar", "kuch accha mangwa do", "कुछ अच्छा", "मुझे भूख लगी है", "खाना मंगवा दो",
+    ],
+)
+def test_vague(message):
+    assert is_vague(message) and not needs_cart(message)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        # the user handed over the decision
+        "surprise me", "you choose", "whatever they recommend", "something good, you choose", "anything",
+        "surprise me with something nice", "recommend something", "suggest some food", "anything is fine",
+        # a food, cuisine, price, spice, diet, time or restaurant
+        "a dosa", "something with paneer", "order dal", "chinese food", "south indian lunch", "a dessert",
+        "something sweet", "something under 300", "something cheap", "lunch for ₹200", "something spicy",
+        "kuch teekha", "something mild", "veg food", "jain khana", "a light lunch", "healthy food",
+        "something quick", "food in 30 minutes", "food from Chaat Hub 1", "kuch meetha", "sasta khana",
+        "biryani khana hai", "कुछ तीखा",
+        # not a wish for food
+        "", "hi", "thanks", "ok", "very good", "accha", "nice", "yes please", "I am not hungry", "order",
+        "where is my food", "cancel my order", "order kar do", "what food do you have", "show my cart",
+    ],
+)
+def test_not_vague(message):
+    assert not is_vague(message)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "make it two", "Make it 2 please", "ok make that three", "set it to 4", "double it", "double",
+        "double that please", "one more", "add one more", "2 more", "one more of those", "another one",
+        "aur ek", "ek aur", "aur ek add karo", "ek aur de do", "isko do kar do", "do kar do", "2 kar do",
+        "double kar do", "remove it", "remove one", "one less", "ek kam karo", "और एक", "एक और", "इसे दो कर दो",
+    ],
+)
+def test_needs_cart(message):
+    assert needs_cart(message) and not is_vague(message)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "one more dosa", "two dosas", "add two idlis", "make it 700", "make it under 300", "make me a dosa",
+        "double cheese pizza", "aur ek dosa", "ek dosa aur", "make it spicy", "remove the dosa", "yes",
+        "no more", "more", "order kar do", "", "do you have dosa", "same again", "make two dosas",
+    ],
+)
+def test_does_not_need_a_cart(message):
+    assert not needs_cart(message)
+
+
+@pytest.mark.parametrize("intent", INTENTS, ids=lambda intent: f"{intent['id']}-{intent['text'][:20]}")
+def test_every_intent_is_sorted_correctly(intent):
+    """Asking is forced for exactly the intents that expect a question."""
+    forced = is_vague(intent["text"]) or needs_cart(intent["text"])
+    assert forced == ("asks_clarifying_question" in intent["expect"])
+
+
+@pytest.mark.parametrize("message", ["something nice", "make it two"])
+def test_code_forces_the_question(new_chat, model, message):
     chat = new_chat()
-    model.script = [calls(ASK)]
-    events = chat.send("something nice")
-    assert events["question"] == [{"text": "Sweet or savoury?", "dishes": []}] and "text" not in events
-    assert chat.history()["messages"][-1] == {"role": "assistant", "text": "Sweet or savoury?"}
+    model.script = [calls(("ask_user", {"question": "What do you feel like?"}))]
+    events = chat.send(message)
+    assert model.options[-1] == {"tool_choice": "ask_user"}
+    assert events["question"] == [{"text": "What do you feel like?"}] and chat.cart() == {}
 
-    # Not offered, refused when forced, and a plain text question is not accepted either.
-    model.script = [calls(ASK), calls(ADD_DOSA, PREVIEW)]
-    events = chat.send("anything")
-    assert "ask_user" not in model.tools[-1] and "question" not in events and "preview" in events
-
-    model.script = [calls(ASK)]
-    assert "question" in chat.send("something else")  # a preview is not a question
+    model.script = [calls(("ask_user", {"question": "Spicy or mild?"}))]  # not forced again, but allowed
+    assert "question" in chat.send(message)
+    assert model.options[-1] == {}
 
 
-@pytest.mark.parametrize("second", [calls(ADD_DOSA, PREVIEW), AIMessage("But which one?")])
-def test_plain_text_questions_count_too(new_chat, model, second):
+def test_nothing_is_forced_when_genie_can_act(new_chat, model):
     chat = new_chat()
-    model.script = [AIMessage("What would you like?")]
+    model.script = [calls(ADD_DOSA, PREVIEW)]
+    chat.send("surprise me")
+    assert model.options[-1] == {}
+    model.script = [calls(("add_to_cart", {"dish_id": DOSA, "quantity": 2, "mode": "set"}), PREVIEW)]
+    chat.send("make it two")  # the cart has something to double
+    assert model.options[-1] == {} and chat.cart() == {DOSA: 2}
+
+    model.script = [calls(("view_cart", {})), calls(ASK)]
     chat.send("something nice")
-    model.script = [AIMessage("Which cuisine?"), second]
-    events = chat.send("anything")
-    assert model.options[-1] == {"tool_choice": "any"}
-    assert ("preview" in events) == bool(second.tool_calls)
-    assert not [text for text in events.get("text", []) if "?" in text["text"][-1]]
+    assert model.options[-2:] == [{"tool_choice": "ask_user"}, {}]  # only the first call is forced
 
 
-def test_question_after_a_tool_call_counts_too(new_chat, model):
-    chat = new_chat()
-    look = calls(("view_cart", {}))
-    model.script = [look, AIMessage("Your cart is empty. What would you like?")]
-    chat.send("what is in my cart")
-    model.script = [look, AIMessage("It is still empty. A dosa? Or idli?")]
-    events = chat.send("and now")
-    assert "ask_user" not in model.tools[-1] and events["text"] == [{"text": "It is still empty."}]
-    assert chat.history()["messages"][-1]["text"] == "It is still empty."
-    model.script = [look, AIMessage("Which one?")]  # nothing is left, but a question may come now
-    assert chat.send("hm")["text"] == [{"text": "Which one?"}]
-    model.script = [look, AIMessage("Which one?")]
-    assert chat.send("hm")["text"] == [{"text": graph.GIVE_UP}]
+ASK = ("ask_user", {"question": "Sweet or savoury?"})
 
 
 def ask_about(*ids, question="Would you like this instead?"):
     return calls(("ask_user", {"question": question, "dish_ids": list(ids)}))
-
-
-def test_question_with_dishes(new_chat, model):
-    chat = new_chat()
-    model.script = [
-        calls(("search_restaurants", {"query": "idli"}), ("get_menu", {"restaurant_id": "R001"})),
-        ask_about(IDLI, DOSA, IDLI),
-    ]
-    events = chat.send("something soft")
-    [question] = events["question"]
-    names = {dish["name"]: dish for dish in question["dishes"]}
-    assert len(question["dishes"]) == 2 and question["dishes"][0]["price"] == 286
-    assert all(set(dish) == {"name", "restaurant", "price", "veg_type"} for dish in names.values())
-    assert {dish["veg_type"] for dish in names.values()} == {"veg"}
-    assert [step["looking_for"] for step in events["tool_start"]] == ["idli", None, None]
-    offers = [f"- {d['name']} from {d['restaurant']}: ₹{d['price']}" for d in question["dishes"]]
-    assert question["text"] == "\n".join(["Would you like this instead?", *offers])
-    assert chat.history()["messages"][-1]["text"] == question["text"]
-
-
-def test_dishes_in_the_cart_can_be_offered(new_chat, model):
-    chat = new_chat()
-    model.script = [calls(ADD_DOSA), AIMessage("Added.")]
-    chat.send("a dosa")
-    model.script = [ask_about(DOSA, question="Remove this one?")]
-    assert chat.send("remove it")["question"][0]["dishes"][0]["price"] == 343
-
-
-def test_only_dishes_from_this_turn_can_be_offered(new_chat, model):
-    chat = new_chat()
-    search = ("search_restaurants", {"query": "idli"})
-    model.script = [calls(search), AIMessage("There is idli.")]
-    chat.send("is there idli")
-
-    closed = first_dish_of_a_closed_restaurant()
-    refused = [
-        ask_about(IDLI),  # from the last turn
-        ask_about("D9999"),
-        ask_about(*[IDLI] * 4),
-        calls(("ask_user", {"question": "This?", "dish_ids": IDLI})),
-        calls(("ask_user", {"question": "This?", "dish_ids": [{"id": IDLI}]})),
-        calls(("get_menu", {"restaurant_id": closed[0]}), *tool_calls(ask_about(closed[1]))),
-    ]
-    model.script = [*refused, AIMessage("I could not find one.")]
-    events = chat.send("offer me something")
-    assert "question" not in events and events["text"] == [{"text": "I could not find one."}]
-    asked = [m for m in model.messages if isinstance(m, ToolMessage) and m.name == "ask_user"]
-    assert [m.status for m in asked] == ["error"] * 6
-
-    # What was found before a new restriction may be unsafe after it.
-    model.script = [
-        calls(search, ("add_restriction", {"allergens": ["gluten"]}), *tool_calls(ask_about(IDLI))),
-        AIMessage("Saved."),
-    ]
-    assert "question" not in chat.send("idli, but I am allergic to gluten")
 
 
 def tool_calls(message):
@@ -726,15 +737,17 @@ def first_dish_of_a_closed_restaurant() -> tuple[str, str]:
 
 def test_preview_shows_the_reason_first(new_chat, model):
     chat = new_chat()
-    model.script = [calls(ADD_DOSA, ("preview_order", {})), calls(PREVIEW)]
+    model.script = [calls(ADD_DOSA, PREVIEW)]
     events = chat.send("a dosa")
-    assert model.messages[-1].content.startswith("INVALID_INPUT: Give the reason")
     assert events["text"] == [{"text": REASON}] and REASON not in events["preview"][0]["text"]
     assert chat.output.index("event: text") < chat.output.index("event: preview")
     shown = chat.history()["messages"][-1]["text"]
     assert shown == f"{REASON}\n\n{events['preview'][0]['text']}"
     [tool] = [t for t in json.loads(model.inputs[0]) if t["name"] == "preview_order"]
-    assert tool["parameters"]["required"] == ["reason"] and "max_total" in tool["parameters"]["properties"]
+    assert {"reason", "max_total"} <= tool["parameters"]["properties"].keys()
+    assert not tool["parameters"].get("required")  # the line is optional
+    model.script = [calls(("preview_order", {}))]
+    assert "preview" in chat.send("show it again")
 
 
 def test_limit_refusal_tells_the_model_what_to_do(new_chat, model):
@@ -863,18 +876,6 @@ def test_working_notes_are_not_kept_on_screen(new_chat, model):
     ]
     assert [m["text"] for m in chat.history()["messages"]] == ["idli", "There is idli. Want it?"]
     assert "Status: ?" in model.messages[2].text  # the model's own history stays as it was
-    model.script = [search, AIMessage("Here it is.")]
-    assert streamed(chat, "hm") == [("text", "Here it is.")]  # no pieces were sent, so no reset
-
-
-def test_no_pieces_after_a_question(new_chat, model):
-    chat = new_chat()
-    model.script = [AIMessage("What would you like?")]
-    assert ("text_delta", "What ") in streamed(chat, "something nice")
-    model.script = [AIMessage("Which cuisine?"), calls(("view_cart", {}), text="Looking."), AIMessage("Empty.")]
-    assert streamed(chat, "anything") == [("text", "Looking."), ("text", "Empty.")]
-    model.script = [AIMessage("Hello!")]
-    assert streamed(chat, "hi") == [("text_delta", "Hello! "), ("text", "Hello!")]
 
 
 class FakeGemini(BaseHTTPRequestHandler):
@@ -985,7 +986,7 @@ def test_streamed_tool_calls_keep_their_signatures(server, new_chat, google):
     for request in google.requests[1:]:
         assert signed_calls(request["contents"][1]) == expected
     names = {tool["name"] for tool in google.requests[0]["tools"][0]["functionDeclarations"]}
-    assert names == graph.MODEL_TOOLS | {"add_restriction", "ask_user"}
+    assert names == graph.MODEL_TOOLS | {"add_restriction", "ask_user", "show_options"}
 
 
 def test_text_reaches_the_user_while_gemini_is_still_writing(new_chat, google):
@@ -1115,6 +1116,15 @@ def test_rate_limit_is_per_user(new_chat, model, monkeypatch):
     refused = alice.post("hi")
     assert refused.status_code == 429 and int(refused.headers["retry-after"]) > 0
     bob.send("hi")
+
+
+def test_rate_limit_for_the_whole_site(new_chat, model, monkeypatch):
+    assert chat.site_limiter.limit == 60
+    monkeypatch.setattr(chat.site_limiter, "limit", 1)
+    alice, bob = new_chat(), new_chat()
+    model.script = [AIMessage("Hello!")]
+    alice.send("hi")
+    assert bob.post("hi").status_code == 429 and not model.script
 
 
 @pytest.mark.parametrize("key", [None, SecretStr("")])

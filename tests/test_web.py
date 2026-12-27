@@ -4,19 +4,22 @@ Needs requirements-dev.txt. Windows uses the installed Edge, other systems need
 "playwright install chromium" once.
 """
 
+import asyncio
 import re
 import sys
+import threading
 from datetime import datetime, timedelta
 
 import pytest
 from langchain_core.messages import AIMessage
 from playwright.sync_api import Page, expect, sync_playwright
-from sqlalchemy import all_, func, select
+from sqlalchemy import func, select
 
 from app import api, chat, main
 from app.commerce import cart
 from app.commerce.simulator import advance_due_orders
 from app.db import transaction
+from app.genie import graph
 from app.models import Dish, Order, Restaurant, User
 from tests.test_genie import (  # noqa: F401  (model and server are fixtures)
     ADD_DOSA,
@@ -29,6 +32,7 @@ from tests.test_genie import (  # noqa: F401  (model and server are fixtures)
     model,
     server,
 )
+from tests.test_options import show
 
 pytestmark = pytest.mark.usefixtures("seeded_db")
 
@@ -186,54 +190,73 @@ def test_editing_the_profile_disables_a_waiting_preview(page, model):  # noqa: F
     dialog.get_by_label("Address").fill("5 Church Street")
     dialog.get_by_role("button", name="Save").click()
     expect(page.locator("#profile-text")).to_have_text("Demo user: Bengaluru, Veg, no egg, peanut")
-    expect(page.locator(".preview")).to_contain_text("Your profile changed")
-    expect(page.get_by_role("button", name="Yes, place order")).to_be_disabled()
+    # The dishes of the old chat may be unsafe now, so a new one starts and says why.
+    expect(page.locator("#new-chat-reason")).to_contain_text("You changed your allergies, so this is a new chat.")
+    expect(page.locator(".preview, .from-user")).to_have_count(0)
+    expect(page.locator("#empty")).to_be_visible()
+    page.locator("#past-chats").click()  # and the old one can be opened, without its preview
+    page.locator("#chats button").first.click()
+    expect(page.locator(".from-user")).to_have_text("You: a dosa please")
 
     page.locator("#edit-profile").click()  # another city clears the address of the old one
     dialog.get_by_label("City").select_option("Pune")
     expect(dialog.get_by_label("Address")).to_have_value("")
     dialog.get_by_role("button", name="Save").click()
     expect(page.locator("#profile-text")).to_contain_text("Pune")
+    expect(page.locator("#new-chat-reason")).to_contain_text("You changed your city")
+
+    model.script = [AIMessage("Hello!")]
+    ask(page, "hi")
+    page.locator("#edit-profile").click()  # a new name or address changes nothing for the food
+    dialog.get_by_label("Name").fill("Asha")
+    dialog.get_by_role("button", name="Save").click()
+    expect(page.locator("#profile-text")).to_contain_text("Asha: ")
+    expect(page.locator(".from-user")).to_have_count(1)
 
 
 # Ordering
 
 
-def test_order_with_steps_dish_button_yes_and_tracker(page, model):  # noqa: F811
+def test_order_from_the_cards_to_the_tracker(page, model):  # noqa: F811
     model.script = [
         calls(("search_restaurants", {"query": "dosa"}), text="Let me look."),
-        calls(("get_menu", {"restaurant_id": "R001"})),
-        calls(("ask_user", {"question": "Which one?", "dish_ids": [DOSA, IDLI]})),
+        show({"label": "Dosa time", "restaurant_id": "R001"}, intro="Crispy or soft?"),
     ]
     ask(page, "something South Indian")
     steps = page.locator(".steps")
-    expect(steps).not_to_have_attribute("open", re.compile(".*"))  # folded away, but still there
-    steps.locator("summary").click()
+    expect(steps).not_to_have_attribute("open", re.compile(".*"))  # closed, but there
+    steps.get_by_text("How Genie did this").click()
     expect(steps.locator("li").first).to_have_text(
-        re.compile(r"^Searched for dosa: 71 matching dishes, showing \d+ restaurants, (\d+\.\d|under 0\.1) s$")
+        re.compile(r"^Searched the menus for dosa: 71 matching dishes, (\d+\.\d|under 0\.1) s$")
     )
     reply = page.locator(".reply")
     assert "Let me look" not in reply.inner_text()  # a working note, taken back by text_reset
-    expect(reply.locator("> p")).to_have_text("Which one?")  # the dishes are buttons, not text too
-    offers = reply.locator(".dishes button")
-    expect(offers).to_have_count(2)
-    expect(offers.first.get_by_role("img", name="Veg", exact=True)).to_be_visible()
+    expect(reply.locator("> p")).to_have_text("Crispy or soft?")
+    expect(reply.get_by_role("heading", name="Dosa time")).to_be_visible()
+    first = reply.locator(".cards button").first
+    expect(first.get_by_role("img", name="Veg", exact=True)).to_be_visible()
+    name, price = first.locator("strong").inner_text().strip(), first.locator(".money").inner_text()
 
-    model.script = [calls(ADD_DOSA, PREVIEW)]
-    offers.first.click()
+    first.click()  # no model from here on
+    wait_for_reply(page)
+    expect(page.locator(".reply").last).to_contain_text(f"Added 1 × {name}. Your cart is now {price}.")
+    expect(page.locator("#cart .total")).to_have_text(f"You pay{price}")
+    assert count_orders(page) == 0
+    page.locator("#chat").get_by_role("button", name="Review order").click()
     card = waiting_card(page)
-    expect(card).to_contain_text(f"1 × {DOSA_NAME}")
-    for text in ("₹343", "Bengaluru city centre (default)", "minutes"):
+    for text in (name, f"{price} × 1", "Bengaluru city centre (default)", "minutes"):
         expect(card).to_contain_text(text)
-    expect(page.get_by_text(REASON)).to_be_visible()
-    expect(page.locator("#cart .total")).to_contain_text("₹343")
+    assert card.locator(".bill p").all_text_contents() == [
+        f"Item total{price}", "Delivery₹0", "Taxes and charges₹0", f"You pay{price}"
+    ]
+    expect(page.locator(".offers:visible")).to_have_count(0)  # old buttons are gone
     assert count_orders(page) == 0
 
     card.get_by_role("button", name="Yes, place order").click()
     order = page.locator("#order")
     expect(order.get_by_role("heading")).to_have_text("Order placed")
     wait_for_reply(page)
-    assert user_messages(page) == ["something South Indian", DOSA_NAME, "yes"]
+    assert user_messages(page) == ["something South Indian", f"Add {name} from Chaat Hub 1", "Review order", "yes"]
     expect(page.get_by_role("button", name="Yes, place order")).to_be_disabled()
     expect(page.locator("#cart")).to_contain_text("Nothing here yet")
     assert count_orders(page) == 1
@@ -275,26 +298,143 @@ def test_not_now(page, model):  # noqa: F811
     expect(page.locator("#order")).to_be_hidden()
 
 
-def test_same_dish_from_two_restaurants_sends_the_restaurant_too(page, model):  # noqa: F811
-    with transaction() as session:
-        query = (
-            select(Dish.id, Restaurant.name)
-            .join(Restaurant, Restaurant.id == Dish.restaurant_id)
-            .where(Dish.name == "Idli Sambar", Restaurant.city == "Bengaluru", Restaurant.is_open)
-            .where("peanut" != all_(Dish.allergens))
-            .order_by(Dish.id)
-        )
-        found = session.execute(query).all()[:2]
-        menus = [session.get_one(Dish, id).restaurant_id for id, _ in found]
-    model.script = [
-        calls(*(("get_menu", {"restaurant_id": id}) for id in menus)),
-        calls(("ask_user", {"question": "From where?", "dish_ids": [id for id, _ in found]})),
-    ]
-    ask(page, "idli")
-    model.script = [AIMessage("Sure.")]
-    page.locator(".dishes button").nth(1).click()
+def test_a_dish_from_another_restaurant(open_page, model):  # noqa: F811
+    page = log_in(open_page(), "chennai")
+    model.script = [show({"label": "Dosa", "query": "dosa"})]
+    ask(page, "dosa")
+    cards = page.locator(".cards button")
+    places = [text.split("\n")[0] for text in cards.locator("small:nth-of-type(1)").all_inner_texts()]
+    cards.nth(0).click()
     wait_for_reply(page)
-    assert user_messages(page)[-1] == f"Idli Sambar from {found[1].name}"
+    cards.nth(1).click()
+    wait_for_reply(page)
+    expect(page.locator("#cart")).to_contain_text(places[0])
+    page.get_by_role("button", name="Keep my cart").click()
+    wait_for_reply(page)
+    expect(page.locator("#cart")).to_contain_text(places[0])
+    cards.nth(1).click()
+    page.get_by_role("button", name="Start a new cart").click()
+    wait_for_reply(page)
+    expect(page.locator("#cart")).to_contain_text(places[1])
+    expect(page.locator(".cart-lines li")).to_have_count(1)
+
+    page.locator("#chat").get_by_role("button", name="Add more").click()
+    wait_for_reply(page)
+    expect(page.locator(".reply").last.get_by_role("heading")).to_have_text(places[1])
+    assert user_messages(page)[-3:] == [user_messages(page)[2], "Start a new cart", "Add more"]
+
+
+def test_options_after_a_reload(page, model):  # noqa: F811
+    model.script = [show({"label": "South Indian", "cuisine": "South Indian"}, {"label": "Fries", "query": "fries"})]
+    ask(page, "south indian and fries")
+    before = page.locator(".options").inner_text()
+    count = page.locator(".cards button").count()
+    assert "No menu in Bengaluru has fries." in before
+    page.reload()
+    expect(page.locator(".cards button")).to_have_count(count)
+    assert page.locator(".options").inner_text() == before
+    page.locator(".cards button").nth(2).click()
+    expect(page.locator("#cart .cart-lines li")).to_have_count(1)
+    wait_for_reply(page)
+    page.reload()  # the buttons of the newest reply come back too
+    expect(page.locator("#chat").get_by_role("button", name="Review order")).to_be_visible()
+
+
+def test_waiting_line(page, model, monkeypatch):  # noqa: F811
+    """One friendly line that changes, and none that claims something happened."""
+    page.clock.install()
+    gate = threading.Event()
+    search = graph.call_tool
+
+    async def slow(mcp, name, arguments):
+        while name == "search_restaurants" and not gate.is_set():
+            await asyncio.sleep(0.05)
+        return await search(mcp, name, arguments)
+
+    monkeypatch.setattr(graph, "call_tool", slow)
+    model.script = [show({"label": "Dosa", "query": "dosa"})]
+    try:
+        page.get_by_label("Message to Genie").fill("dosa")
+        page.get_by_role("button", name="Send").click()
+        waiting = page.locator(".waiting")
+        expect(waiting).to_have_text("Genie is granting your wish…")
+        lines = {waiting.inner_text()}
+        for _ in range(7):
+            page.clock.run_for(2600)
+            lines.add(waiting.inner_text())
+        assert len(lines) == 8
+        assert not re.search(r"add(ed|ing)|order|cart|bought|placed|popular", " ".join(lines), re.I)
+        expect(page.locator(".steps")).to_be_hidden()
+    finally:
+        gate.set()
+    wait_for_reply(page)
+    expect(waiting).to_have_count(0)
+    expect(page.get_by_text("How Genie did this")).to_be_visible()
+
+
+@pytest.mark.parametrize(("width", "height"), [(1440, 900), (1024, 600), (390, 844), (360, 640)])
+def test_only_the_chat_scrolls(open_page, model, width, height):  # noqa: F811
+    page = log_in(open_page(width=width, height=height))
+    for number in range(4):
+        model.script = [show({"label": f"South {number}", "cuisine": "South Indian"}, {"label": "More", "query": "biryani"})]
+        ask(page, "south indian and biryani")
+    size = page.evaluate(
+        "() => { scrollTo(0, 9999); const r = document.documentElement; "
+        "return [scrollY, r.scrollHeight, r.scrollWidth, document.body.scrollTop, document.body.getBoundingClientRect().height]; }"
+    )
+    assert size == [0, height, width, 0, height]
+    header, composer = page.locator("#header").bounding_box(), page.locator("#composer").bounding_box()
+    assert header["y"] == 0 and composer["y"] + composer["height"] <= height
+    scroller = page.locator("#scroller").bounding_box()
+    reply = page.locator(".reply").last.bounding_box()
+    top, bottom = scroller["y"], scroller["y"] + scroller["height"]
+    # The newest reply starts in view, and ends there too when it fits.
+    assert top <= reply["y"] < bottom and (reply["y"] + reply["height"] <= bottom or reply["y"] - top < 20)
+
+
+def test_new_cards_are_fully_in_view(open_page, model):  # noqa: F811
+    for width, height in ((1440, 900), (390, 844)):
+        page = log_in(open_page(width=width, height=height))
+        for food in ("Chinese", "South Indian", "Street Food"):
+            model.script = [show({"label": food, "cuisine": food})]
+            ask(page, food)
+        model.script = [show({"label": "Spicy"}, wishes={"min_spice": 3})]
+        ask(page, "spicy")
+        expect(page.locator(".reply").last.locator(".cards li")).to_have_count(6)
+        view = page.locator("#scroller").bounding_box()
+        for card in (page.locator(".reply").last.locator(".cards li")).all():
+            box = card.bounding_box()
+            assert view["y"] <= box["y"] and box["y"] + box["height"] <= view["y"] + view["height"]
+
+
+def test_past_chats(page, model):  # noqa: F811
+    for message in ("first chat", "second chat"):
+        page.get_by_role("button", name="New chat").click()
+        model.script = [AIMessage(f"This is the {message}.")]
+        ask(page, message)
+    page.get_by_role("button", name="Past chats").click()
+    chats = page.locator("#chats button")
+    expect(chats).to_have_count(2)
+    expect(chats.first).to_contain_text("second chat")
+    expect(chats.first).to_have_attribute("aria-current", "true")
+    chats.nth(1).click()
+    expect(page.locator(".reply")).to_have_text("This is the first chat.")
+    page.reload()
+    expect(page.locator(".reply")).to_have_text("This is the first chat.")
+
+
+def test_cart_dish_that_no_longer_fits(page, model):  # noqa: F811
+    show_preview(page, model)
+    with transaction() as session:
+        session.get_one(User, user_id(page)).city = "Pune"
+    page.reload()
+    line = page.locator(".cart-lines li")
+    expect(line.locator(".warning")).to_contain_text("does not deliver in your city")
+    expect(line.get_by_role("button")).to_have_count(1)
+    expect(page.locator("#cart")).not_to_contain_text("arrives in")  # 1,814 minutes from another city
+    expect(page.locator("#cart").get_by_role("button", name="Review order")).to_be_disabled()
+    line.get_by_role("button", name=f"Remove {DOSA_NAME}").click()
+    expect(page.locator("#cart")).to_contain_text("Nothing here yet")
 
 
 def test_cancelling_takes_two_clicks(page, model):  # noqa: F811
@@ -413,7 +553,6 @@ def test_review_order_from_the_cart(page, model):  # noqa: F811
     show_preview(page, model)
     page.get_by_role("button", name=f"One more {DOSA_NAME}").click()
     expect(page.locator("#cart .total")).to_contain_text("₹686")
-    model.script = [calls(PREVIEW)]
     page.get_by_role("button", name="Review order").click()
     expect(waiting_card(page)).to_contain_text("₹686")
 
@@ -457,11 +596,14 @@ def test_text_is_never_run_as_html(page, model):  # noqa: F811
         page.reload()
         expect(page.locator("#profile-text")).to_contain_text(INJECTION)
         model.script = [
-            calls(("get_menu", {"restaurant_id": "R001"})),
-            calls(("ask_user", {"question": INJECTION, "dish_ids": [DOSA]})),
+            show({"label": INJECTION, "restaurant_id": "R001", "query": "onerror"}, intro=INJECTION),
         ]
         ask(page, INJECTION)
-        expect(page.locator(".dishes button")).to_contain_text(INJECTION)
+        expect(page.locator(".cards button")).to_contain_text(INJECTION)
+        expect(page.locator(".options h3")).to_have_text(INJECTION[:60])
+        page.locator("#past-chats").click()
+        expect(page.locator("#chats button")).to_contain_text(INJECTION[:60])
+        page.locator("#close-chats").click()
         show_preview(page, model)
         expect(waiting_card(page)).to_contain_text(INJECTION)
         expect(page.locator("#cart")).to_contain_text(INJECTION)

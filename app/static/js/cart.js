@@ -1,6 +1,7 @@
 // The live cart in the side panel.
 
 import { getJson, postJson } from "./api.js";
+import { bill, priceTimes } from "./bill.js";
 import { announce, byId, el, fill, plural, rupees, showNotice, vegMark } from "./dom.js";
 
 const box = byId("cart");
@@ -50,6 +51,12 @@ function quantityButtons(item) {
     button("more", "One more", item.quantity + 1, "+"));
 }
 
+// A dish that no longer suits the profile can only be removed.
+const misfit = (item) =>
+  el("div", { class: "misfit" },
+    el("p", { class: "warning" }, item.problem),
+    el("button", { type: "button", "aria-label": `Remove ${item.name}`, onclick: () => setQuantity(item, 0) }, "Remove"));
+
 function render(cart) {
   const focused = document.activeElement?.id; // rebuilding the list would lose the focus
   const hadFocus = box.contains(document.activeElement);
@@ -57,23 +64,24 @@ function render(cart) {
   byId("bar-cart").textContent = count ? `Cart: ${plural(count, "item")}, ${rupees(cart.total)}` : "Cart is empty";
 
   const title = el("h2", { id: "cart-title", tabindex: -1 }, "Your cart");
+  const hasMisfit = cart.items.some((item) => item.problem);
   if (!count) {
     fill(box, title, el("p", { class: "hint" }, "Nothing here yet. Dishes you choose in the chat show up here."));
   } else {
     fill(box,
       title,
-      el("p", { class: "hint" }, `From ${cart.restaurant_name}, arrives in about ${cart.eta_minutes} minutes`),
+      el("p", { class: "hint" }, `From ${cart.restaurant_name}${hasMisfit ? "" : `, arrives in about ${cart.eta_minutes} minutes`}`),
       cart.is_open ? null : el("p", { class: "notice" }, `${cart.restaurant_name} is closed right now, so this cart cannot be ordered.`),
       el("ul", { class: "cart-lines" }, ...cart.items.map((item) =>
         el("li", {},
           vegMark(item.veg_type),
-          el("span", { class: "grow" }, item.name, el("small", {}, `${rupees(item.unit_price)} each`)),
-          quantityButtons(item),
+          el("span", { class: "grow" }, item.name, el("small", {}, priceTimes(item))),
+          item.problem ? misfit(item) : quantityButtons(item),
           el("span", { class: "money" }, rupees(item.line_total))))),
-      el("p", { class: "total" }, el("span", {}, "Total"), el("span", { class: "money" }, rupees(cart.total))),
+      bill(cart.total),
       cart.max_total ? el("p", { class: "hint" }, `Your limit for this cart is ${rupees(cart.max_total)}.`) : null,
       ...cart.allergen_warnings.map((warning) => el("p", { class: "warning" }, warning)),
-      el("button", { type: "button", class: "primary wide", disabled: !cart.is_open, onclick: listeners.onReview }, "Review order"),
+      el("button", { type: "button", class: "primary wide", disabled: !cart.is_open || hasMisfit, onclick: listeners.onReview }, "Review order"),
     );
   }
   if (hadFocus) (byId(focused) ?? byId("cart-title")).focus();

@@ -48,6 +48,7 @@ class CheckedClient(TestClient):
 def fresh_limits():
     auth.login_limiter.clear()
     api.eval_limiter.clear()
+    api.demo_limiter.clear()
     api.signup_limiter.clear()
 
 
@@ -370,7 +371,7 @@ def test_every_api_route_needs_a_token(client):
                 response = client.request(method, path.replace("{order_id}", str(uuid4())))
                 failed(response, 401, "NOT_AUTHENTICATED")
                 checked += 1
-    assert checked == 14
+    assert checked == 15
 
 
 @pytest.mark.parametrize("secret", [None, "too-short"])
@@ -586,11 +587,11 @@ def test_demo_refusals(client, monkeypatch):
     for body in ({}, {"profile": "delhi"}, {"city": "Pune", "diet": "veg"}):
         failed(client.post("/api/demo", json=body), 422, "INVALID_INPUT")
 
-    monkeypatch.setattr(api.eval_limiter, "limit", 2)
-    eval_user(client)  # both kinds of test user share one limit
+    assert api.demo_limiter.limit == 20
+    monkeypatch.setattr(api.demo_limiter, "limit", 1)
     assert client.post("/api/demo", json={"profile": "mumbai"}).status_code == 200
     failed(client.post("/api/demo", json={"profile": "mumbai"}), 429, "RATE_LIMITED")
-    failed(client.post("/api/eval/token", json={"diet": "veg", "city": "Pune"}), 429, "RATE_LIMITED")
+    eval_user(client)  # the demo's limit never blocks an eval token
 
     monkeypatch.setattr(settings, "eval_tokens_enabled", False)
     response = client.post("/api/demo", json={"profile": "mumbai"})

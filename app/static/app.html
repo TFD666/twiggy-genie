@@ -19,6 +19,7 @@
       <button id="edit-profile" class="profile" type="button" aria-haspopup="dialog">
         <span id="profile-text">Loading your profile…</span><span class="edit">Edit</span>
       </button>
+      <button id="past-chats" type="button" aria-haspopup="dialog">Past chats</button>
       <button id="new-chat" type="button">New chat</button>
     </header>
 
@@ -27,6 +28,7 @@
       <div id="scroller">
         <div class="column">
           <p id="loading">Loading your chat…</p>
+          <p id="new-chat-reason" hidden></p>
           <section id="empty" hidden>
             <h2>What would you like to eat?</h2>
             <p>Say it in your own words, in English or Hinglish. Nothing is ordered until you say yes.</p>
@@ -70,6 +72,14 @@
           <button id="logout" class="plain" type="button">Log out</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="chats-dialog" aria-labelledby="chats-title">
+      <div class="form">
+        <h2 id="chats-title">Past chats</h2>
+        <ul id="chats"></ul>
+        <div class="actions"><button id="close-chats" type="button">Close</button></div>
+      </div>
     </dialog>
 
     <p id="status" class="visually-hidden" role="status"></p>

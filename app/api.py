@@ -84,6 +84,17 @@ class EvalTokenResponse(BaseModel):
     token: str
 
 
+DEMO_PROFILES = {
+    "bengaluru": EvalTokenRequest(city="Bengaluru", diet="veg", allergens=["peanut"]),
+    "mumbai": EvalTokenRequest(city="Mumbai", diet="jain"),
+    "chennai": EvalTokenRequest(city="Chennai", diet="nonveg", allergens=["shellfish"]),
+}
+
+
+class DemoRequest(BaseModel):
+    profile: Literal["bengaluru", "mumbai", "chennai"]
+
+
 def set_token_cookie(response: Response, token: str) -> None:
     response.set_cookie(
         COOKIE_NAME,
@@ -133,11 +144,27 @@ def patch_me(user_id: CurrentUser, body: ProfileUpdate) -> Profile:
         return update_profile(session, user_id, body)
 
 
+def count_eval_user() -> None:
+    """Refuse when throwaway users are turned off or too many were made this minute."""
+    if not settings.eval_tokens_enabled:
+        raise CommerceError("EVAL_TOKENS_DISABLED", "Test users are turned off on this server.")
+    eval_limiter.hit("everyone")
+
+
+@router.post("/demo")
+def post_demo(body: DemoRequest, response: Response) -> Profile:
+    """Log in as a new user with a ready-made profile. Only the cookie carries the token."""
+    count_eval_user()
+    with transaction() as session:
+        user = create_eval_user(session, DEMO_PROFILES[body.profile], name="Demo user")
+        token, profile = create_token(user), view_profile(session, user.id)
+    set_token_cookie(response, token)
+    return profile
+
+
 @router.post("/eval/token")
 def post_eval_token(body: EvalTokenRequest) -> EvalTokenResponse:
-    if not settings.eval_tokens_enabled:
-        raise CommerceError("EVAL_TOKENS_DISABLED", "Eval tokens are turned off.")
-    eval_limiter.hit("everyone")
+    count_eval_user()
     with transaction() as session:
         return EvalTokenResponse(token=create_token(create_eval_user(session, body)))
 

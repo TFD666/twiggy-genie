@@ -1,0 +1,237 @@
+/* Colours, type and the parts both pages share. */
+
+:root {
+  --ground: #faf7f0;
+  --surface: #ffffff;
+  --sunk: #f2ede2;
+  --ink: #1c2a20;
+  --muted: #5a645c;
+  --leaf: #1f5b34;
+  --leaf-dark: #164426;
+  --leaf-tint: #e3eddf;
+  --line: #e3dccd;
+  --control: #85897f;
+  --chilli: #b3261e; /* warnings only */
+  --chilli-tint: #fbeae7;
+  --radius: 12px;
+  --small: 0.875rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h2,
+h3 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--leaf);
+  outline-offset: 2px;
+}
+
+/* Buttons */
+
+button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:hover {
+  background: var(--leaf-tint);
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+button.primary {
+  border-color: var(--leaf);
+  background: var(--leaf);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+button.primary:hover {
+  background: var(--leaf-dark);
+}
+
+button.plain {
+  border-color: transparent;
+  background: transparent;
+  color: var(--leaf);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button:disabled {
+  border-color: var(--line);
+  background: var(--sunk);
+  color: var(--muted);
+  cursor: default;
+  transform: none;
+}
+
+/* Fields */
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.field > span,
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.field small {
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+input:not([type="checkbox"], [type="radio"]),
+select,
+textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.form {
+  display: grid;
+  gap: 1.125rem;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 0.875rem;
+  border: 1px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.choices label:has(:checked) {
+  border-color: var(--leaf);
+  background: var(--leaf-tint);
+}
+
+.choices input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--leaf);
+}
+
+/* Messages. Chilli red is for warnings and errors. */
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--radius);
+  background: var(--chilli-tint);
+  color: var(--chilli);
+}
+
+.notice button {
+  color: var(--chilli);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.brand img {
+  width: 28px;
+  height: 28px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

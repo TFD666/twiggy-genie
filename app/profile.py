@@ -126,7 +126,9 @@ def sign_up(session: Session, request: SignupRequest) -> User:
     )
 
 
-def create_eval_user(session: Session, request: EvalTokenRequest) -> User:
+def create_eval_user(
+    session: Session, request: EvalTokenRequest, name: str = "Eval user"
+) -> User:
     """A throwaway user for automated tests. Without a password it can never log in."""
     values = _normalize(
         {"city": request.city, "diet": request.diet, "allergens": request.allergens or []}
@@ -134,7 +136,7 @@ def create_eval_user(session: Session, request: EvalTokenRequest) -> User:
     return _add_user(
         session,
         email=f"eval-{uuid4()}@eval.invalid",
-        name="Eval user",
+        name=name,
         default_budget=request.budget,
         is_eval=True,
         **values,

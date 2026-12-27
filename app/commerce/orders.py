@@ -101,8 +101,11 @@ def _add_confirmation(
 
 
 def _order_view(session: Session, order: Order) -> OrderView:
-    items = session.scalars(
-        select(OrderItem).where(OrderItem.order_id == order.id).order_by(OrderItem.id)
+    items = session.execute(
+        select(OrderItem, Dish.veg_type)
+        .join(Dish, Dish.id == OrderItem.dish_id)
+        .where(OrderItem.order_id == order.id)
+        .order_by(OrderItem.id)
     )
     events = session.scalars(
         select(OrderEvent).where(OrderEvent.order_id == order.id).order_by(OrderEvent.id)
@@ -116,11 +119,12 @@ def _order_view(session: Session, order: Order) -> OrderView:
             Line(
                 dish_id=item.dish_id,
                 name=item.dish_name,
+                veg_type=veg_type,
                 unit_price=item.unit_price,
                 quantity=item.quantity,
                 line_total=item.unit_price * item.quantity,
             )
-            for item in items
+            for item, veg_type in items
         ],
         total=order.total,
         delivery_address=order.delivery_address,

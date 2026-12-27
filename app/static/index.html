@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Twiggy Genie: order food by chatting</title>
+    <meta name="description" content="Tell Genie what you feel like eating. It checks your diet and allergies, and orders only after you say yes.">
+    <link rel="icon" href="/static/img/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/css/base.css">
+    <link rel="stylesheet" href="/static/css/start.css">
+    <script type="module" src="/static/js/start.js"></script>
+  </head>
+  <body>
+    <div class="start">
+      <main class="intro">
+        <div class="brand"><img src="/static/img/logo.svg" alt="">Twiggy Genie</div>
+        <div class="pitch">
+          <h1>Say what you feel like eating</h1>
+          <p>Genie finds dishes that fit your diet, allergies and budget. It places an order only after you say yes.</p>
+        </div>
+        <section class="demo" aria-labelledby="demo-title">
+          <h2 id="demo-title">Try a demo, no account needed</h2>
+          <ul>
+            <li><button type="button" data-profile="bengaluru"><strong>Bengaluru</strong><span>Veg, peanut allergy</span></button></li>
+            <li><button type="button" data-profile="mumbai"><strong>Mumbai</strong><span>Jain, no allergies</span></button></li>
+            <li><button type="button" data-profile="chennai"><strong>Chennai</strong><span>Non-veg, shellfish allergy</span></button></li>
+          </ul>
+        </section>
+        <img class="meal" src="/static/img/meal.svg" alt="" width="1200" height="460">
+      </main>
+
+      <section class="account" aria-labelledby="account-title">
+        <h2 id="account-title">Log in</h2>
+        <p id="notice" class="notice" role="alert" hidden></p>
+
+        <form id="login" class="form" method="post">
+          <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+          <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+          <button class="primary">Log in</button>
+        </form>
+
+        <form id="signup" class="form" method="post" hidden>
+          <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+          <label class="field"><span>Password</span><input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="password-hint" required><small id="password-hint">8 to 128 characters</small></label>
+          <div id="signup-profile" class="form"></div>
+          <button class="primary">Create account</button>
+        </form>
+
+        <button id="switch" class="plain" type="button">New here? Create an account</button>
+        <noscript><p class="notice">This page needs JavaScript.</p></noscript>
+      </section>
+    </div>
+  </body>
+</html>

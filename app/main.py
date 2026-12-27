@@ -12,11 +12,12 @@ from http import HTTPStatus
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import DataError, SQLAlchemyError
 from starlette.exceptions import HTTPException
 
-from app import chat
+from app import chat, pages
 from app.api import router
 from app.commerce.simulator import advance_due_orders
 from app.config import settings
@@ -92,6 +93,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
 app.include_router(router)
 app.include_router(chat.router)
+app.include_router(pages.router)
+app.mount("/static", StaticFiles(directory=pages.STATIC))
+app.add_middleware(pages.SecurityHeaders)
 
 
 @app.get("/health")
@@ -155,4 +159,6 @@ def handle_http_error(request: Request, error: HTTPException) -> JSONResponse:
 @app.exception_handler(Exception)
 def handle_unexpected_error(request: Request, error: Exception) -> JSONResponse:
     logger.error("Unexpected error in %s %s", request.method, request.url.path, exc_info=error)
-    return error_response(500, "INTERNAL_ERROR", "Something went wrong. Please try again.")
+    # This answer is sent outside the middleware, so it needs the headers here.
+    message = "Something went wrong. Please try again."
+    return error_response(500, "INTERNAL_ERROR", message, headers=pages.headers_for(request.url.path))

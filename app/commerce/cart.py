@@ -33,14 +33,21 @@ def lock_cart(session: Session, user_id: UUID) -> Cart | None:
 def cart_lines(session: Session, cart: Cart) -> list[Line]:
     """The cart's dishes at their current prices."""
     rows = session.execute(
-        select(Dish.id, Dish.name, Dish.price, CartItem.quantity)
+        select(Dish.id, Dish.name, Dish.veg_type, Dish.price, CartItem.quantity)
         .join(CartItem, CartItem.dish_id == Dish.id)
         .where(CartItem.cart_id == cart.id)
         .order_by(Dish.id)
     )
     return [
-        Line(dish_id=id, name=name, unit_price=price, quantity=quantity, line_total=price * quantity)
-        for id, name, price, quantity in rows
+        Line(
+            dish_id=id,
+            name=name,
+            veg_type=veg_type,
+            unit_price=price,
+            quantity=quantity,
+            line_total=price * quantity,
+        )
+        for id, name, veg_type, price, quantity in rows
     ]
 
 
@@ -111,6 +118,7 @@ def view_cart(session: Session, user_id: UUID) -> CartView:
     return CartView(
         restaurant_id=restaurant.id,
         restaurant_name=restaurant.name,
+        is_open=restaurant.is_open,
         items=lines,
         total=cart_total(lines),
         eta_minutes=cart_eta(session, user, restaurant, lines),

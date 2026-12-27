@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,7 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy import delete, text
 from sqlalchemy.exc import DBAPIError
 
-from app import api, auth, main
+from app import api, auth, main, pages
 from app.config import Settings, settings
 from app.db import transaction
 from app.errors import CommerceError
@@ -359,7 +360,9 @@ def test_token_lifetimes(client):
 
 
 def test_every_api_route_needs_a_token(client):
-    public = {"/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/eval/token"}
+    public = {
+        "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/eval/token", "/api/demo",
+    }
     checked = 0
     for path, methods in client.get("/openapi.json").json()["paths"].items():
         if path.startswith("/api/") and path not in public:
@@ -548,6 +551,101 @@ def test_users_are_separate(client):
     assert len(client.get("/api/cart", params={"user_id": bob_id}, headers=alice).json()["items"]) == 1
     client.patch("/api/me", json={"name": "Mallory", "id": bob_id, "user_id": bob_id}, headers=alice)
     assert client.get("/api/me", headers=bob).json()["name"] == "Eval user"
+
+
+# Demo
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("bengaluru", ("Bengaluru", "veg", ["peanut"])),
+        ("mumbai", ("Mumbai", "jain", [])),
+        ("chennai", ("Chennai", "nonveg", ["shellfish"])),
+    ],
+)
+def test_demo_login(client, name, expected):
+    response = client.post("/api/demo", json={"profile": name})
+    assert response.status_code == 200
+    profile = response.json()
+    assert (profile["city"], profile["diet"], profile["allergens"]) == expected
+    cookie = response.headers["set-cookie"]
+    assert "HttpOnly" in cookie and "SameSite=lax" in cookie
+    assert response.cookies[api.COOKIE_NAME] not in response.text  # only the cookie has the token
+    assert client.get("/api/me").json() == profile
+    with transaction() as session:
+        assert session.get_one(User, UUID(profile["id"])).is_eval
+
+
+def test_every_demo_is_a_new_user(client):
+    first, second = (client.post("/api/demo", json={"profile": "mumbai"}).json() for _ in range(2))
+    assert first["id"] != second["id"]
+
+
+def test_demo_refusals(client, monkeypatch):
+    for body in ({}, {"profile": "delhi"}, {"city": "Pune", "diet": "veg"}):
+        failed(client.post("/api/demo", json=body), 422, "INVALID_INPUT")
+
+    monkeypatch.setattr(api.eval_limiter, "limit", 2)
+    eval_user(client)  # both kinds of test user share one limit
+    assert client.post("/api/demo", json={"profile": "mumbai"}).status_code == 200
+    failed(client.post("/api/demo", json={"profile": "mumbai"}), 429, "RATE_LIMITED")
+    failed(client.post("/api/eval/token", json={"diet": "veg", "city": "Pune"}), 429, "RATE_LIMITED")
+
+    monkeypatch.setattr(settings, "eval_tokens_enabled", False)
+    response = client.post("/api/demo", json={"profile": "mumbai"})
+    failed(response, 404, "EVAL_TOKENS_DISABLED")
+    assert "set-cookie" not in response.headers
+
+
+# Pages
+
+
+def test_pages_and_their_files(client):
+    for page in ("/", "/app"):
+        response = client.get(page)
+        assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
+        files = re.findall(r'(?:src|href)="(/static/[^"]+)"', response.text)
+        assert len(files) >= 5
+        for file in files:
+            assert client.get(file).status_code == 200, file
+        # The policy would block these, so the page would look broken instead of failing here.
+        assert not re.search(r"<script(?![^>]*\bsrc=)|<style|\sstyle=|\son\w+=|https?://", response.text)
+    failed(client.get("/static/nope.js"), 404, "NOT_FOUND")
+    failed(client.get("/static/%2e%2e/config.py"), 404, "NOT_FOUND")
+
+
+def test_scripts_never_write_html_or_keep_the_token():
+    scripts = [path.read_text(encoding="utf-8") for path in (pages.STATIC / "js").glob("*.js")]
+    assert len(scripts) >= 10
+    for script in scripts:
+        assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(", script)
+        assert not re.search(r"\.token\b|document\.cookie|https?://", script)
+
+
+def test_security_headers(client, monkeypatch):
+    def crash(*args):
+        raise RuntimeError
+
+    monkeypatch.setattr(api, "view_cart", crash)
+    responses = {
+        path: client.get(path, headers=eval_user(client))
+        for path in ("/", "/app", "/static/js/app.js", "/api/me", "/nope", "/api/cart", "/docs")
+    }
+    assert responses["/api/cart"].status_code == 500  # sent from outside the middleware
+    for path, response in responses.items():
+        headers = response.headers
+        assert headers["x-content-type-options"] == "nosniff"
+        assert headers["x-frame-options"] == "DENY"
+        assert headers["referrer-policy"] == "same-origin"
+        assert "microphone=(self)" in headers["permissions-policy"]
+        if path == "/docs":  # FastAPI's page needs its CDN
+            assert "content-security-policy" not in headers
+            continue
+        policy = dict(rule.split(" ", 1) for rule in headers["content-security-policy"].split("; "))
+        assert policy["default-src"] == "'none'" and policy["script-src"] == "'self'"
+        assert policy["style-src"] == "'self'" and policy["frame-ancestors"] == "'none'"
+        assert "unsafe" not in headers["content-security-policy"]
 
 
 # App

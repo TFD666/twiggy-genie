@@ -229,6 +229,7 @@ def new_chat(server, model, caplog):
         "yes", "y", "yes please", "yeah", "yep", "confirm", "confirm order", "place it",
         "place the order", "go ahead", "haan", "haan ji", "ha", "ji haan", "order kar do",
         "YES!", " Yes, please. ", "Go  ahead!!", "haan-ji", "yes 👍",
+        "हाँ", "हां।", "जी हाँ", "हाँ जी!",
     ],
 )
 def test_clear_yes(message):
@@ -240,13 +241,14 @@ def test_clear_yes(message):
     [
         "ok", "okay", "yes but make it two", "yes and add a coke", "no", "yes no", "sure", "",
         "not yes", "yess", "confirm address", "yes?no", "👍", "place it tomorrow", "hmm", "ha ha",
+        "ह", "हाँ लेकिन दो", "हाँ नहीं", "नहीं", "हाथ",
     ],
 )
 def test_not_a_yes(message):
     assert not is_clear_yes(message)
 
 
-@pytest.mark.parametrize("message", ["no", "No!", "nope", "cancel", "don't", "nahi", "No, thanks"])
+@pytest.mark.parametrize("message", ["no", "No!", "nope", "cancel", "don't", "nahi", "No, thanks", "नहीं।", "रहने दो"])
 def test_clear_no(message):
     assert is_clear_no(message)
 
@@ -664,7 +666,9 @@ def test_question_with_dishes(new_chat, model):
     [question] = events["question"]
     names = {dish["name"]: dish for dish in question["dishes"]}
     assert len(question["dishes"]) == 2 and question["dishes"][0]["price"] == 286
-    assert all(set(dish) == {"name", "restaurant", "price"} for dish in names.values())
+    assert all(set(dish) == {"name", "restaurant", "price", "veg_type"} for dish in names.values())
+    assert {dish["veg_type"] for dish in names.values()} == {"veg"}
+    assert [step["looking_for"] for step in events["tool_start"]] == ["idli", None, None]
     offers = [f"- {d['name']} from {d['restaurant']}: ₹{d['price']}" for d in question["dishes"]]
     assert question["text"] == "\n".join(["Would you like this instead?", *offers])
     assert chat.history()["messages"][-1]["text"] == question["text"]

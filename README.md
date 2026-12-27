@@ -5,7 +5,7 @@ its own chat agent, Genie, over the same rules: diet and allergy checks, spendin
 after a preview is confirmed. Restaurants and dishes come from a fixed dataset in `data/`, and a
 simulator moves orders from PLACED to DELIVERED. No real food or money is involved.
 
-Web pages will follow in a later module.
+The web page at `/` is plain HTML, CSS and JavaScript in `app/static`: no framework and no build step.
 
 ## Local setup
 
@@ -30,10 +30,12 @@ uvicorn app.main:app --loop asyncio:SelectorEventLoop
 The `--loop` option is needed on Windows, where the chat cannot save its conversations without it.
 If you use another port, also set `PORT` to it, because Genie calls this server's own `/mcp`.
 
+- Web page: http://127.0.0.1:8000. "Try a demo" needs no account, only `EVAL_TOKENS_ENABLED=true`.
 - API documentation: http://127.0.0.1:8000/docs
 - MCP server: `http://127.0.0.1:8000/mcp`
-- Tests: `pytest`. They rebuild the `twiggy` schema in `TEST_DATABASE_URL` and refuse to run if
-  that is the main database.
+- Tests: `pip install -r requirements-dev.txt`, then `pytest`. The page is tested in a real browser:
+  the installed Edge on Windows, elsewhere run `playwright install chromium` once. The tests rebuild
+  the `twiggy` schema in `TEST_DATABASE_URL` and refuse to run if that is the main database.
 
 ## Get a test token
 

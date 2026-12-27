@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460">
+  <!-- A South Indian meal on a banana leaf, seen from above. Flat colours only. -->
+  <path d="M8 236C70 96 230 28 470 22c280-7 520 4 712 30 12 60 14 300 0 362-200 30-440 42-712 32C230 438 70 372 8 236z" fill="#2f7d4a"/>
+  <g stroke="#276b3f" stroke-width="5" fill="none" stroke-linecap="round">
+    <path d="M150 210 230 84M250 212 340 48M360 214 460 36M480 216 590 32M610 218 725 36M740 220 855 42M870 222 985 48M1000 224 1110 58"/>
+    <path d="M150 262 230 388M250 260 340 422M360 258 460 436M480 256 590 440M610 254 725 438M740 252 855 432M870 250 985 424M1000 248 1110 414"/>
+  </g>
+  <path d="M8 236 1192 228v16z" fill="#a9cf8e"/>
+
+  <!-- Dosa -->
+  <g transform="rotate(-7 370 160)">
+    <rect x="150" y="112" width="440" height="92" rx="44" fill="#dfa046"/>
+    <path d="M176 176c120 16 270 16 392 0" stroke="#b9772a" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <g fill="#c98734"><ellipse cx="230" cy="140" rx="24" ry="8"/><ellipse cx="320" cy="152" rx="32" ry="9"/><ellipse cx="410" cy="134" rx="26" ry="7"/><ellipse cx="500" cy="152" rx="28" ry="8"/></g>
+    <ellipse cx="584" cy="158" rx="17" ry="42" fill="#b9772a"/><ellipse cx="584" cy="158" rx="8" ry="27" fill="#f0c97c"/>
+  </g>
+
+  <!-- Idli -->
+  <g><ellipse cx="292" cy="336" rx="66" ry="52" fill="#e6dfcd"/><ellipse cx="290" cy="328" rx="64" ry="48" fill="#fdfaf2"/>
+    <ellipse cx="412" cy="346" rx="66" ry="52" fill="#e6dfcd"/><ellipse cx="410" cy="338" rx="64" ry="48" fill="#fdfaf2"/></g>
+
+  <!-- Rice with a curry leaf -->
+  <path d="M560 344c4-52 52-82 108-78 58 4 98 38 94 86-4 44-52 66-108 62-60-4-98-28-94-70z" fill="#fdfaf2"/>
+  <g stroke="#e0d8c4" stroke-width="6" stroke-linecap="round"><path d="m610 318 16-6M650 300l18 4M700 316l14 10M620 360l18 6M668 344l18-6M716 362l14-10M660 386l18 2M596 344l10 12"/></g>
+  <path d="M656 326c22-26 50-30 74-18-18 26-46 32-74 18z" fill="#3f8a3a"/>
+
+  <!-- Bowls: sambar, coconut chutney, mint chutney -->
+  <g><circle cx="726" cy="134" r="78" fill="#aeb5b0"/><circle cx="726" cy="134" r="70" fill="#dfe3df"/><circle cx="726" cy="134" r="58" fill="#c77a2c"/>
+    <g fill="#e3a54e"><circle cx="704" cy="118" r="11"/><circle cx="752" cy="146" r="13"/><circle cx="712" cy="160" r="8"/></g><path d="M730 104c14-10 28-10 38 0-12 10-26 10-38 0z" fill="#3f8a3a"/></g>
+  <g><circle cx="890" cy="132" r="64" fill="#aeb5b0"/><circle cx="890" cy="132" r="57" fill="#dfe3df"/><circle cx="890" cy="132" r="46" fill="#f6f0df"/>
+    <g fill="#4a3522"><circle cx="876" cy="120" r="4"/><circle cx="902" cy="128" r="4"/><circle cx="884" cy="146" r="4"/><circle cx="908" cy="148" r="4"/><circle cx="894" cy="108" r="4"/></g></g>
+  <g><circle cx="1034" cy="140" r="64" fill="#aeb5b0"/><circle cx="1034" cy="140" r="57" fill="#dfe3df"/><circle cx="1034" cy="140" r="46" fill="#7fae45"/>
+    <path d="M1010 132c16-10 32-8 46 4" stroke="#a5cb6d" stroke-width="7" fill="none" stroke-linecap="round"/></g>
+
+  <!-- Vada and lemon -->
+  <g><circle cx="868" cy="338" r="62" fill="#a9672a"/><circle cx="866" cy="332" r="58" fill="#c58338"/><circle cx="866" cy="332" r="17" fill="#2f7d4a"/>
+    <circle cx="998" cy="344" r="62" fill="#a9672a"/><circle cx="996" cy="338" r="58" fill="#c58338"/><circle cx="996" cy="338" r="17" fill="#2f7d4a"/></g>
+  <g><path d="M1082 300a44 44 0 0 1 76 44z" fill="#e6c63c"/><path d="M1090 306a35 35 0 0 1 60 34z" fill="#f7e68c"/></g>
+</svg>

@@ -6,6 +6,7 @@ YES = frozenset(
     {
         "yes", "y", "yes please", "yeah", "yep", "confirm", "confirm order", "place it",
         "place the order", "go ahead", "haan", "haan ji", "ha", "ji haan", "order kar do",
+        "हाँ", "हां", "हाँ जी", "हां जी", "जी हाँ", "जी हां",  # what Hindi speech recognition writes
     }
 )
 NO = frozenset(
@@ -13,6 +14,7 @@ NO = frozenset(
         "no", "n", "nope", "nah", "no thanks", "no thank you", "not now", "stop", "cancel",
         "cancel it", "cancel order", "cancel the order", "dont", "dont order", "do not order",
         "nahi", "nahin", "nahi chahiye", "rehne do", "mat karo",
+        "नहीं", "नही", "जी नहीं", "नहीं चाहिए", "रहने दो", "मत करो",
     }
 )
 
@@ -20,7 +22,8 @@ NO = frozenset(
 def _plain(text: str) -> str:
     """Lowercase, without punctuation or extra spaces."""
     text = re.sub(r"['’]", "", text.lower())
-    return " ".join(re.sub(r"[^\w\s]|_", " ", text).split())
+    # \w leaves out the Hindi vowel signs, so the range adds them. It ends before the full stop "।".
+    return " ".join(re.sub(r"[^\w\s\u0900-\u0963]|_", " ", text).split())
 
 
 def is_clear_yes(text: str) -> bool:

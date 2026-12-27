@@ -74,6 +74,7 @@ class Menu(BaseModel):
 class Line(BaseModel):
     dish_id: str
     name: str
+    veg_type: str
     unit_price: int
     quantity: int
     line_total: int
@@ -82,6 +83,7 @@ class Line(BaseModel):
 class CartView(BaseModel):
     restaurant_id: str | None = None
     restaurant_name: str | None = None
+    is_open: bool | None = None  # null when the cart is empty
     items: list[Line] = []
     total: int = 0
     eta_minutes: int | None = None

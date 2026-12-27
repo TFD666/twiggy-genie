@@ -359,14 +359,24 @@ def dishes_in(name: str, result: dict) -> dict[str, dict]:
             menus = [(result["restaurant"]["name"], result["dishes"])]
         case "view_cart" | "add_to_cart" | "preview_order":
             items = [
-                {"id": item["dish_id"], "name": item["name"], "price": item["unit_price"]}
+                {
+                    "id": item["dish_id"],
+                    "name": item["name"],
+                    "price": item["unit_price"],
+                    "veg_type": item["veg_type"],
+                }
                 for item in result["items"]
             ]
             menus = [(result["restaurant_name"], items)]
         case _:
             menus = []
     return {
-        dish["id"]: {"name": dish["name"], "restaurant": restaurant, "price": dish["price"]}
+        dish["id"]: {
+            "name": dish["name"],
+            "restaurant": restaurant,
+            "price": dish["price"],
+            "veg_type": dish["veg_type"],
+        }
         for restaurant, dishes in menus
         for dish in dishes
     }
@@ -440,6 +450,13 @@ async def run_tool(
     return result | {"reason": reason} if name == "preview_order" else result
 
 
+def looking_for(name: str, arguments: dict) -> str | None:
+    """What a search is about, such as "dosa", so the user can follow along."""
+    if name != "search_restaurants":
+        return None
+    return str(arguments.get("query") or arguments.get("cuisine") or "") or None
+
+
 def summarize(name: str, result: dict) -> str:
     """One readable line about a result, for the user."""
     match name:
@@ -462,10 +479,12 @@ def summarize(name: str, result: dict) -> str:
     return "Asked you a question"
 
 
-async def timed(runtime: Runtime[Context], name: str, running: Any) -> dict:
+async def timed(
+    runtime: Runtime[Context], name: str, running: Any, looking_for: str | None = None
+) -> dict:
     """Await a tool while telling the user about it. Raises ToolFailed like the tool."""
     runtime.context.usage.tool_calls += 1
-    emit(runtime, "tool_start", tool=name)
+    emit(runtime, "tool_start", tool=name, looking_for=looking_for)
     started = time.monotonic()
     summary = "Failed"
     try:
@@ -491,7 +510,7 @@ async def tools(state: State, runtime: Runtime[Context]) -> State:
         name, status = call["name"], "success"
         try:
             running = run_tool(state, runtime, name, call["args"], change_failed)
-            result = await timed(runtime, name, running)
+            result = await timed(runtime, name, running, looking_for(name, call["args"]))
             content = as_json(result)
             state["dishes"] = state["dishes"] | dishes_in(name, result)
             if name in ("add_to_cart", "view_cart"):

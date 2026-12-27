@@ -64,8 +64,9 @@ function render() {
 
   box.hidden = false;
   fill(box,
-    el("h2", { id: "order-title", tabindex: -1 }, isCancelled ? "Order cancelled" : STEPS[status]),
-    el("p", { class: "hint" }, isFinished(status) ? order.restaurant_name : `${order.restaurant_name}, expected around ${time(arrival)}`),
+    el("div", { class: isCancelled ? "order-head cancelled" : "order-head" },
+      el("h2", { id: "order-title", tabindex: -1 }, isCancelled ? "Order cancelled" : STEPS[status]),
+      el("p", { class: "hint" }, isFinished(status) ? order.restaurant_name : `${order.restaurant_name}, expected around ${time(arrival)}`)),
     el("ol", { class: "twig" }, ...Object.entries(STEPS)
       .filter(([step]) => reached[step] || !isCancelled)
       .map(([step, label]) => el("li", { class: reached[step] ? "reached" : "", "aria-current": step === status ? "step" : null },

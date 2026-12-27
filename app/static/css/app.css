@@ -31,7 +31,7 @@ body {
   gap: 0.75rem 1.5rem;
   padding: 0.625rem 1.5rem;
   border-bottom: 1px solid var(--line);
-  background: var(--ground);
+  background: var(--surface);
 }
 
 .profile {
@@ -40,13 +40,23 @@ body {
   gap: 0.75rem;
   min-width: 0;
   margin-left: auto;
-  border-color: transparent;
-  background: transparent;
+  border-color: var(--line);
   text-align: left;
 }
 
+#new-chat {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+#new-chat:hover {
+  background: var(--accent-light);
+}
+
 .profile .edit {
-  color: var(--leaf);
+  color: var(--accent);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -57,6 +67,7 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  background: url("/static/img/leaf.svg") no-repeat right -3rem top -2rem / 21rem;
 }
 
 #panel {
@@ -83,9 +94,9 @@ dialog {
   width: min(32rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
   padding: 1.5rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
   color: var(--ink);
 }
 
@@ -96,16 +107,17 @@ dialog {
 
 #chats button {
   width: 100%;
+  border-radius: var(--radius);
   text-align: left;
 }
 
 #chats [aria-current] {
-  border-color: var(--leaf);
-  background: var(--leaf-tint);
+  border-color: var(--accent);
+  background: var(--leaf);
 }
 
 dialog::backdrop {
-  background: rgb(28 42 32 / 55%);
+  background: rgb(0 0 0 / 65%);
 }
 
 @media (max-width: 899px) {
@@ -114,9 +126,13 @@ dialog::backdrop {
     grid-template-areas: "header" "chat";
   }
 
+  #chat {
+    background-size: 12rem;
+  }
+
   #header {
     flex-wrap: wrap;
-    padding: 0.5rem 1rem 0.25rem;
+    padding: 0.5rem 1rem;
   }
 
   #header {
@@ -138,7 +154,7 @@ dialog::backdrop {
     justify-content: space-between;
     width: 100%;
     margin: 0;
-    padding: 0.25rem 0;
+    padding: 0.25rem 1rem;
     font-size: var(--small);
   }
 
@@ -147,9 +163,9 @@ dialog::backdrop {
     justify-content: space-between;
     gap: 1rem;
     width: 100%;
-    border-color: var(--leaf);
-    background: var(--leaf-tint);
-    color: var(--leaf-dark);
+    border-color: var(--leaf-line);
+    background: var(--leaf);
+    color: var(--ink);
     font-weight: 600;
   }
 
@@ -165,7 +181,7 @@ dialog::backdrop {
     display: none;
     width: min(28rem, 100%);
     border: 0;
-    box-shadow: 0 0 0 100vmax rgb(28 42 32 / 55%);
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 65%);
   }
 
   #panel.open {

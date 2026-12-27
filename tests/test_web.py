@@ -277,7 +277,7 @@ def test_order_that_needs_two_yeses(page, model):  # noqa: F811
     second = page.get_by_role("region", name="Second confirmation")
     expect(second).to_contain_text("Nothing is ordered yet. Please confirm once more")
     expect(second).to_contain_text("It is a large order.")
-    expect(second).to_have_css("border-top-color", "rgb(179, 38, 30)")
+    expect(second).to_have_css("border-top-color", "rgb(248, 113, 113)")
     expect(second.get_by_role("button").first).to_have_text("Not now")  # a double click is a no
     wait_for_reply(page)
     assert count_orders(page) == 0

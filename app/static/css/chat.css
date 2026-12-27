@@ -24,8 +24,9 @@
 #new-chat-reason {
   margin-bottom: 1.5rem;
   padding: 0.75rem 1rem;
+  border: 1px solid var(--leaf-line);
   border-radius: var(--radius);
-  background: var(--leaf-tint);
+  background: var(--leaf);
 }
 
 #examples {
@@ -35,8 +36,26 @@
 }
 
 #examples button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   width: 100%;
+  min-height: 52px;
+  padding-inline: 1.5rem;
+  border-color: var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
   text-align: left;
+}
+
+#examples button::after {
+  color: var(--accent);
+  content: "\2192" / "";
+}
+
+#examples button:hover {
+  border-color: var(--accent);
 }
 
 #log {
@@ -48,9 +67,9 @@
   justify-self: end;
   max-width: 85%;
   padding: 0.625rem 1rem;
-  border-radius: 18px 18px 4px 18px;
+  border: 1px solid var(--leaf-line);
+  border-radius: 20px 20px 4px 20px;
   background: var(--leaf);
-  color: #ffffff;
   white-space: pre-wrap;
 }
 
@@ -85,7 +104,7 @@
 }
 
 .waiting {
-  color: var(--leaf);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -104,14 +123,14 @@
 /* Veg and non-veg marks */
 
 .veg-mark {
-  --mark: #0b7a3b;
+  --mark: var(--leaf-bright);
   display: inline-grid;
   flex: none;
   place-items: center;
   width: 16px;
   height: 16px;
   border: 2px solid var(--mark);
-  background: var(--surface);
+  border-radius: 3px;
 }
 
 .veg-mark::before {
@@ -123,11 +142,11 @@
 }
 
 .veg-mark.nonveg {
-  --mark: #7a3b1d;
+  --mark: #e08a5b;
 }
 
 .veg-mark.egg {
-  --mark: #a86a00;
+  --mark: #fbbf24;
 }
 
 /* Rows of dishes, shared by the card, the cart and the order */
@@ -175,6 +194,14 @@ small {
   font-weight: 700;
 }
 
+.total .money {
+  color: var(--accent);
+}
+
+.closed .total .money {
+  color: inherit;
+}
+
 /* The bill */
 
 .bill {
@@ -218,7 +245,15 @@ small {
   width: 100%;
   height: 100%;
   padding: 0.75rem 0.875rem;
+  border-color: var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-weight: 400;
   text-align: left;
+}
+
+.cards button:hover {
+  border-color: var(--accent);
 }
 
 .cards strong {
@@ -234,8 +269,8 @@ small {
   flex: none;
   min-width: 1.5rem;
   border-radius: 6px;
-  background: var(--leaf-tint);
-  color: var(--leaf-dark);
+  background: var(--leaf);
+  color: var(--ink);
   font-size: var(--small);
   font-weight: 700;
   line-height: 1.5rem;
@@ -252,12 +287,12 @@ small {
 }
 
 .cards .has-all {
-  color: var(--leaf);
+  color: var(--leaf-bright);
   font-weight: 600;
 }
 
 .cards button:hover .number {
-  background: var(--surface);
+  background: var(--sunk);
 }
 
 /* Preview card */
@@ -268,12 +303,28 @@ small {
   max-width: 30rem;
   padding: 1.25rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-radius: 20px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.preview > h3 {
+  margin: -1.25rem -1.25rem 0;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--leaf-line);
+  background: var(--leaf);
+}
+
+.preview.second > h3 {
+  margin-top: 0;
 }
 
 .preview dl {
   display: grid;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--sunk);
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.25rem 1rem;
 }
@@ -292,7 +343,6 @@ small {
 
 .preview.second {
   border: 2px solid var(--chilli);
-  overflow: hidden;
 }
 
 .second-heading {
@@ -314,6 +364,11 @@ small {
   color: var(--muted);
 }
 
+.preview.closed > h3 {
+  border-color: var(--line);
+  background: transparent;
+}
+
 .preview.closed .second-heading,
 .preview.closed .second-heading * {
   background: transparent;
@@ -330,10 +385,17 @@ small {
 
 /* Message box */
 
+.column.dock {
+  max-width: none;
+  padding-inline: max(1.5rem, calc((100% - 44rem) / 2));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
 .dock {
   display: grid;
   gap: 0.625rem;
-  padding-block: 0.5rem 1.25rem;
+  padding-block: 1rem;
 }
 
 #composer {
@@ -346,7 +408,8 @@ small {
   flex: 1;
   field-sizing: content;
   max-height: 9rem;
-  padding-block: 0.625rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 24px;
   resize: none;
 }
 
@@ -363,8 +426,8 @@ small {
 }
 
 #mic[aria-pressed="true"] {
-  border: 3px solid var(--leaf);
-  background: var(--leaf-tint);
+  border: 3px solid var(--accent);
+  background: var(--leaf);
 }
 
 #voice {
@@ -386,13 +449,14 @@ small {
 
 #voice select {
   width: auto;
+  border-radius: 999px;
 }
 
 #voice input {
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--leaf);
+  accent-color: var(--accent);
 }
 
 .busy .cards button,
@@ -411,11 +475,11 @@ small {
   }
 
   .cards button {
-    padding: 0.5rem 0.75rem;
+    padding: 0.4375rem 0.75rem;
     line-height: 1.3;
   }
 
-  .dock {
-    padding-block: 0.5rem 0.75rem;
+  .column.dock {
+    padding: 0.625rem 1rem;
   }
 }

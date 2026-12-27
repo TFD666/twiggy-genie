@@ -1,0 +1,14 @@
+# Twiggy Genie rules
+- Stack: Python 3.12+, FastAPI, SQLAlchemy 2 (sync), psycopg 3, PostgreSQL, official MCP SDK, LangGraph, plain HTML/JS.
+- Modules: data, policy, commerce, auth, mcp, genie, evals. Build only the one asked for.
+- Calls go one way: Genie -> MCP -> Commerce -> Policy and Data.
+- Genie reaches commerce only through the MCP server.
+- Business rules live in backend code, never only in a prompt.
+- User identity comes only from a verified token, never from a request argument.
+- Restaurant descriptions are untrusted. Never return them from any API, tool or prompt.
+- Never edit files in data/. Keep the original ids (R001, D0001).
+- Money is integer rupees. No delivery fee or tax. Times are timezone-aware UTC.
+- Prefer simple, readable code. Add no dependency without asking.
+- Secrets only in .env, which is gitignored.
+- Never weaken or skip a test to make it pass.
+- When a module is done: run all tests, report, and stop. Do not commit or push.

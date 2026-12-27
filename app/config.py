@@ -10,6 +10,7 @@ class Settings(BaseSettings):
 
     database_url: str
     test_database_url: str | None = None  # only the tests need it
+    sim_step_seconds: int = 20  # how long a simulated order stays in each status
 
 
 settings = Settings()

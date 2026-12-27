@@ -1,7 +1,17 @@
 """Points the whole app at the test database before any test imports app.db."""
 
+import os
+
 import pytest
 from sqlalchemy import make_url
+
+# Set before app.config loads, so the tests do not depend on these values in .env.
+os.environ |= {
+    "JWT_SECRET": "only-for-tests-" + "x" * 64,
+    "COOKIE_SECURE": "false",
+    "EVAL_TOKENS_ENABLED": "true",
+    "SIMULATOR_ENABLED": "false",
+}
 
 from app.config import settings
 

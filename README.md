@@ -40,6 +40,7 @@ There are two ways without a password. "Try a demo" on the start page makes a th
 | Rules for diet, allergies and spending, checked in code at every step | Done |
 | Search, cart, preview, order, cancel and tracking, with a simulated delivery | Done |
 | Accounts, profiles and signed tokens | Done. Logging out does not revoke a token |
+| Sign in with Google | Partly. Tested against a fake Google, not yet with a real Google account |
 | MCP server with 8 tools, for Inspector and Claude Desktop | Done |
 | Genie, the chat agent, in English and Hinglish | Done. [Two of the eight](#eval-results) rechecked requests still fail |
 | Confirm before every order, and twice above ₹2000 or the usual budget | Done |
@@ -245,6 +246,7 @@ The `Dockerfile` runs the app on Railway or any other container host. Set these 
 | `JWT_SECRET` | A new random value of at least 32 characters, not the local one |
 | `COOKIE_SECURE` | `true` |
 | `GEMINI_API_KEY` | Your Gemini key, for the chat |
+| `APP_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional, for the Google sign-in. The button stays hidden until all three are set. Allow `APP_URL/api/auth/google/callback` as a redirect address in the Google Cloud console |
 | `GEMINI_FALLBACK_MODEL` | Optional. Answers when the daily quota of `GEMINI_MODEL` is used up, by default `gemini-3.1-flash-lite`. Empty means no backup. |
 
 On Railway, also set these in the service's settings. The `Dockerfile` is found automatically.

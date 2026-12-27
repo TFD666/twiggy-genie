@@ -12,7 +12,7 @@ from app import geo
 from app.auth import hash_password, normalize_email
 from app.commerce.search import allergen_warnings, load_user
 from app.errors import CommerceError
-from app.models import User
+from app.models import GoogleAccount, User
 from app.policy import normalize_allergens, normalize_diet
 
 MAX_KM_FROM_CENTRE = 50
@@ -26,9 +26,9 @@ Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
 
 
-class SignupRequest(BaseModel):
-    email: str
-    password: str
+class GoogleSignupRequest(BaseModel):
+    """The profile of a new user. The email comes from Google."""
+
     name: Name
     city: str
     diet: str
@@ -37,6 +37,11 @@ class SignupRequest(BaseModel):
     lat: Latitude | None = None
     lng: Longitude | None = None
     default_budget: Budget | None = None
+
+
+class SignupRequest(GoogleSignupRequest):
+    email: str
+    password: str
 
 
 class ProfileUpdate(BaseModel):
@@ -124,6 +129,17 @@ def sign_up(session: Session, request: SignupRequest) -> User:
         password_hash=hash_password(request.password),
         **values,
     )
+
+
+def sign_up_with_google(
+    session: Session, request: GoogleSignupRequest, google_id: str, email: str
+) -> User:
+    """An account without a password. An email that already has an account is refused, never linked."""
+    values = _normalize(request.model_dump())
+    _check_location(values["city"], values["lat"], values["lng"])
+    user = _add_user(session, email=email, **values)
+    session.add(GoogleAccount(google_id=google_id, user_id=user.id))
+    return user
 
 
 def create_eval_user(

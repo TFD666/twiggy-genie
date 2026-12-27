@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from fastapi.responses import StreamingResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
 
 from app.auth import TOKEN_LIFETIME, create_token, login, verify_token
@@ -137,6 +137,12 @@ def post_logout(response: Response) -> None:
 def get_me(user_id: CurrentUser) -> Profile:
     with transaction() as session:
         return view_profile(session, user_id)
+
+
+@router.get("/me/token")
+def get_my_token(user_id: CurrentUser, request: Request) -> PlainTextResponse:
+    """The user's own login token, to connect an AI assistant. Plain text, so no script needs it."""
+    return PlainTextResponse(request_token(request), headers={"Cache-Control": "no-store"})
 
 
 @router.patch("/me")

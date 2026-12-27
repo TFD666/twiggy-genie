@@ -1,6 +1,7 @@
 // The main page: loads everything and connects the parts to each other.
 
 import { getJson, request } from "./api.js";
+import { initConnect } from "./connect.js";
 import { loadCart, initCart } from "./cart.js";
 import { currentChat, forgetConversation, initChat, openChat, restore, send, showIdeas, startNewChat } from "./chat.js";
 import { byId, showNotice } from "./dom.js";
@@ -87,6 +88,7 @@ initChat({
 });
 initVoice(send);
 initPastChats(currentChat, openChat);
+initConnect();
 
 // The first load. Each part shows its own error, so one failure does not hide the rest.
 restore();

@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     eval_tokens_enabled: bool = True
     port: int = 8000  # the port this server listens on
     mcp_url: str | None = None  # where Genie finds our MCP server, by default this server
+    app_url: str | None = None  # the public address of the site, for the Google sign-in
+    google_client_id: str | None = None  # without these three, the Google button is hidden
+    google_client_secret: SecretStr | None = None
     gemini_api_key: SecretStr | None = None  # without it, only the chat is unavailable
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_fallback_model: str = "gemini-3.1-flash-lite"  # when the daily quota is used up. Empty for none

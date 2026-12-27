@@ -363,6 +363,7 @@ def test_token_lifetimes(client):
 def test_every_api_route_needs_a_token(client):
     public = {
         "/api/auth/signup", "/api/auth/login", "/api/auth/logout", "/api/eval/token", "/api/demo",
+        "/api/auth/google", "/api/auth/google/signup",
     }
     checked = 0
     for path, methods in client.get("/openapi.json").json()["paths"].items():
@@ -371,7 +372,7 @@ def test_every_api_route_needs_a_token(client):
                 response = client.request(method, path.replace("{order_id}", str(uuid4())))
                 failed(response, 401, "NOT_AUTHENTICATED")
                 checked += 1
-    assert checked == 15
+    assert checked == 16
 
 
 @pytest.mark.parametrize("secret", [None, "too-short"])

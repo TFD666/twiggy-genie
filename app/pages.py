@@ -37,6 +37,11 @@ def get_app_page() -> FileResponse:
     return FileResponse(STATIC / "app.html")
 
 
+@router.get("/privacy")
+def get_privacy_page() -> FileResponse:
+    return FileResponse(STATIC / "privacy.html")
+
+
 def headers_for(path: str) -> dict[str, str]:
     headers = {
         "X-Content-Type-Options": "nosniff",

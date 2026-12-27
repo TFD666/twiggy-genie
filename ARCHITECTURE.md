@@ -33,6 +33,7 @@ flowchart TD
 
 ```mermaid
 erDiagram
+    users ||--o| google_accounts : "signs in with"
     users ||--o| carts : has
     users ||--o{ confirmations : gets
     users ||--o{ orders : places
@@ -51,6 +52,7 @@ erDiagram
 | Table | What one row is | Links and important rules |
 |---|---|---|
 | `users` | A person, with diet, allergens, city and budget | The email is unique. `is_eval` marks demo and test users |
+| `google_accounts` | The Google id a user signs in with | One per user. An email that already has a password account is refused, never linked |
 | `restaurants` | A place from the dataset | The description is untrusted and is never returned |
 | `dishes` | A dish from the dataset, with price and allergens | One restaurant |
 | `carts` | The one cart of a user, with the spending limit | One user, and at most one restaurant |

@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DataError, SQLAlchemyError
 from starlette.exceptions import HTTPException
 
-from app import chat, pages
+from app import chat, google, pages
 from app.api import router
 from app.commerce.simulator import advance_due_orders
 from app.config import settings
@@ -93,6 +93,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
 app.include_router(router)
 app.include_router(chat.router)
+app.include_router(google.router)
 app.include_router(pages.router)
 app.mount("/static", StaticFiles(directory=pages.STATIC))
 app.add_middleware(pages.SecurityHeaders)

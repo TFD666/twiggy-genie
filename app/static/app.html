@@ -69,6 +69,7 @@
         <div class="actions">
           <button class="primary">Save</button>
           <button id="close-profile" type="button">Close</button>
+          <button id="connect" class="plain" type="button">Connect your AI assistant</button>
           <button id="logout" class="plain" type="button">Log out</button>
         </div>
       </form>
@@ -79,6 +80,23 @@
         <h2 id="chats-title">Past chats</h2>
         <ul id="chats"></ul>
         <div class="actions"><button id="close-chats" type="button">Close</button></div>
+      </div>
+    </dialog>
+
+    <dialog id="connect-dialog" aria-labelledby="connect-title">
+      <div class="form">
+        <h2 id="connect-title">Connect your AI assistant</h2>
+        <p>Claude Desktop, or any assistant that speaks MCP, can search and order here as you.</p>
+        <ol class="numbered">
+          <li>Add an MCP server that uses Streamable HTTP, with this address: <code id="connect-address"></code></li>
+          <li>Add a header named <code>Authorization</code>. Its value is the word <code>Bearer</code>, a space, and your token.</li>
+          <li>Ask your assistant for food. Tell it to show you the preview before it orders.</li>
+        </ol>
+        <p class="warning">Anyone with this token can order as you for up to 7 days, even after you log out. Do not share it.</p>
+        <div class="actions">
+          <a class="button" href="/api/me/token" target="_blank">Show my token in a new tab</a>
+          <button id="close-connect" type="button">Close</button>
+        </div>
       </div>
     </dialog>
 

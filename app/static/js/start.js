@@ -44,6 +44,25 @@ for (const button of document.querySelectorAll("[data-profile]")) {
   button.addEventListener("click", () => enter("/api/demo", { profile: button.dataset.profile }));
 }
 
+// After Google knows who they are, a new user still has to fill in the profile.
+const readGoogleProfile = profileFields(byId("google-profile"));
+
+byId("google-signup").addEventListener("submit", (event) => {
+  event.preventDefault();
+  enter("/api/auth/google/signup", readGoogleProfile());
+});
+
+function askForProfile() {
+  byId("google-signup").hidden = false;
+  byId("login").hidden = byId("switch").hidden = true;
+  byId("account-title").textContent = "Your profile";
+}
+
+const GOOGLE_PROBLEMS = {
+  "#google-failed": "Signing in with Google did not work. Please try again.",
+  "#google-email-taken": "This email already has an account. Please log in with your password.",
+};
+
 byId("switch").addEventListener("click", () => {
   const signingUp = byId("signup").hidden;
   byId("signup").hidden = !signingUp;
@@ -53,7 +72,17 @@ byId("switch").addEventListener("click", () => {
   showNotice(notice, "");
 });
 
-if (location.hash === "#expired") {
+if (location.hash !== "#google-signup") {
+  getJson("/api/auth/google").then(({ enabled }) => (byId("google").hidden = !enabled), () => {});
+}
+if (location.hash === "#google-signup") {
+  history.replaceState(null, "", "/");
+  askForProfile();
+} else if (location.hash in GOOGLE_PROBLEMS) {
+  const problem = GOOGLE_PROBLEMS[location.hash];
+  history.replaceState(null, "", "/");
+  showProblem(problem);
+} else if (location.hash === "#expired") {
   history.replaceState(null, "", "/");
   showProblem("Your login has expired. Please log in again.");
 } else {

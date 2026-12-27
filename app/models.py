@@ -50,6 +50,16 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class GoogleAccount(Base):
+    """The Google account a user signs in with."""
+
+    __tablename__ = "google_accounts"
+
+    google_id: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey(User.id), unique=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Restaurant(Base):
     __tablename__ = "restaurants"
 

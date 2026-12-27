@@ -836,3 +836,44 @@ def test_no_voice_support(open_page):
     log_in(page)
     expect(page.locator("#mic")).to_be_hidden()
     expect(page.get_by_label("Read replies aloud")).to_be_visible()
+
+
+# Google sign-in, privacy and connecting an assistant
+
+
+def test_google_button_shows_only_when_set_up(open_page, monkeypatch):
+    monkeypatch.setattr("app.google.is_enabled", lambda: False)
+    page = open_page()
+    expect(page.locator("#login")).to_be_visible()
+    expect(page.locator("#google")).to_be_hidden()
+    monkeypatch.setattr("app.google.is_enabled", lambda: True)
+    page.reload()
+    expect(page.get_by_role("link", name="Continue with Google")).to_be_visible()
+
+
+def test_google_messages_and_profile_form(open_page):
+    page = open_page()
+    for name, text in [("google-email-taken", "log in with your password"), ("google-failed", "did not work")]:
+        page.evaluate("(name) => { location.hash = name; location.reload(); }", name)
+        expect(page.locator("#notice")).to_contain_text(text)
+    page.evaluate("() => { location.hash = 'google-signup'; location.reload(); }")
+    expect(page.locator("#google-signup")).to_be_visible()
+    expect(page.locator("#login")).to_be_hidden()
+
+
+def test_token_is_shown_only_on_request(page):  # noqa: F811
+    page.get_by_role("button", name="Edit").click()
+    page.get_by_role("button", name="Connect your AI assistant").click()
+    expect(page.locator("#connect-address")).to_contain_text("/mcp")
+    assert "eyJ" not in page.content()
+    with page.expect_popup() as popup:
+        page.get_by_role("link", name="Show my token").click()
+    expect(popup.value.locator("body")).to_have_text(re.compile(r"^eyJ"))
+    page.locator("#close-connect").click()
+    expect(page.locator("#connect-dialog")).to_be_hidden()
+
+
+def test_privacy_page(open_page):
+    page = open_page()
+    page.get_by_role("link", name="Privacy").click()
+    expect(page.get_by_role("heading", name="Privacy")).to_be_visible()

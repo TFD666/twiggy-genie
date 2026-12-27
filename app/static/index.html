@@ -46,7 +46,15 @@
           <button class="primary">Create account</button>
         </form>
 
+        <form id="google-signup" class="form" method="post" hidden>
+          <p>One more step, so that Genie only shows food that suits you.</p>
+          <div id="google-profile" class="form"></div>
+          <button class="primary">Create account</button>
+        </form>
+
+        <a id="google" class="button" href="/api/auth/google/start" hidden>Continue with Google</a>
         <button id="switch" class="plain" type="button">New here? Create an account</button>
+        <p class="small"><a href="/privacy">Privacy</a></p>
         <noscript><p class="notice">This page needs JavaScript.</p></noscript>
       </section>
     </div>

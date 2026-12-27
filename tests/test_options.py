@@ -9,9 +9,9 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from app import chat as chat_module
 from app.db import transaction
 from app.genie import graph
-from app.genie.options import base_name
+from app.genie.options import INSTEAD, base_name
 from app.genie.prompt import SYSTEM_PROMPT
-from app.genie.rules import asks_for_more, drops_limit, hands_over, is_clear_yes
+from app.genie.rules import asks_for_more, drops_limit, hands_over, is_clear_yes, language_of
 from app.models import Dish, Restaurant
 from app.profile import ProfileUpdate, update_profile
 from tests.test_genie import NO_TLS, calls, model, new_chat, server, was_chosen  # noqa: F401 (fixtures)
@@ -176,31 +176,80 @@ def chat_answer(chat, model) -> str:  # noqa: F811
     return [m.content for m in model.messages if isinstance(m, ToolMessage) and m.name == "show_options"][-1]
 
 
-def test_why_there_is_nothing(new_chat, model):  # noqa: F811
-    """Every section is empty, so the model hears why and what would fit, and goes on."""
-    chat = new_chat(city="Chennai", allergens=["shellfish"])
-    model.script = [show({"label": "Prawns", "query": "prawn curry"}), show({"label": "Fish", "query": "fish"})]
-    events = chat.send("I want prawn curry")
-    assert cards(events) and len(events["options"]) == 1
-    [refusal] = [m.content for m in model.messages if isinstance(m, ToolMessage)]
-    assert refusal.startswith("NOTHING_FOUND: Every prawn curry in Chennai has something you are allergic to.")
-    assert "Dishes that do fit: " in refusal and "Prawn" not in refusal.split("fit: ")[1]
+@pytest.mark.parametrize(
+    ("profile", "message", "section", "wishes", "note"),
+    [
+        ({"city": "Chennai", "allergens": ["shellfish"]}, "I want prawn curry", {"query": "prawn curry"}, {},
+         "Every prawn curry in Chennai has something you are allergic to."),
+        ({"city": "Chennai", "diet": "veg"}, "chicken", {"query": "chicken"}, {}, "No chicken in Chennai fits your diet."),
+        ({"city": "Pune", "diet": "veg"}, "sushi under 300", {"query": "sushi"}, {"min_spice": 5, "max_eta_minutes": 1},
+         "No menu in Pune has sushi."),
+    ],
+)
+@pytest.mark.parametrize("ending", ["cards", "text", "question"])
+def test_real_dishes_instead_of_nothing(new_chat, model, profile, message, section, wishes, note, ending):  # noqa: F811
+    """However the model ends an empty search, code says what is missing and shows what the user can have."""
+    chat = new_chat(**profile)
+    search = calls(("search_restaurants", section))
+    model.script = {
+        "cards": [show({"label": "Wanted"} | section, wishes=wishes, intro="Coming right up!")],
+        "text": [search, AIMessage("There is none. Something else?")],
+        "question": [search, calls(("ask_user", {"question": "There is none. Something else?"}))],
+    }[ending]
+    events = chat.send(message)
+    [options] = events["options"]
+    missing, instead = options["sections"]
+    assert missing["dishes"] == [] and missing["note"] == note
+    assert options["intro"] == graph.INSTEAD_INTRO["English"] and instead["label"] == INSTEAD
+    assert len({base_name(dish["name"]) for dish in instead["dishes"]}) == len(instead["dishes"]) > 1
+    for card in instead["dishes"]:
+        dish, place = facts(card["id"])
+        assert place.city == profile["city"] and not set(dish.allergens) & set(profile.get("allergens", []))
+        assert dish.veg_type == "veg" or profile.get("diet") != "veg"
+        assert "under" not in message or dish.price <= 300
+    assert len(events.get("question", [])) == (ending == "question") and chat.cart() == {}
+    assert chat.history()["messages"][-2 if ending == "question" else -1]["options"] == options
+    first = instead["dishes"][0]
+    chat.send({"type": "add", "dish_id": first["id"]})
+    assert chat.cart() == {first["id"]: 1}
 
-    diet = new_chat(city="Chennai", diet="veg")
-    model.script = [show({"label": "Chicken", "query": "chicken"}), AIMessage("Sorry.")]
-    diet.send("chicken")
-    assert "No chicken in Chennai fits your diet." in model.messages[-1].content
-    model.script = [show({"label": "Idli", "query": "idli"}, wishes={"max_total": 100}), AIMessage("Sorry.")]
-    diet.send("idli under 100")
-    assert "There is idli in Chennai, but none that fits" in model.messages[-1].content
+
+def test_nothing_above_the_limit_is_offered_instead(new_chat, model):  # noqa: F811
+    chat = new_chat(city="Chennai", diet="veg")
+    model.script = [show({"label": "Idli", "query": "idli"}, wishes={"max_total": 20}), AIMessage("Sorry.")]
+    assert "options" not in chat.send("idli under 20")
+    refusal = model.messages[-1].content
+    assert refusal.startswith("NOTHING_FOUND: There is idli in Chennai, but none that fits")
+
+
+@pytest.mark.parametrize(
+    ("message", "language"),
+    [
+        ("order 10 paneer biryanis for the office", "English"), ("which is cheapest?", "English"),
+        ("Kuch spicy khana hai, 400 ke andar", "Hinglish"), ("sabse sasta wala", "Hinglish"),
+        ("मुझे डोसा चाहिए", "Hindi"), ("எனக்கு தோசை வேண்டும்", None), ("2", "English"),
+    ],
+)
+def test_language_of_a_message(message, language):
+    assert language_of(message) == language
+
+
+def test_replies_follow_the_latest_message(new_chat, model):  # noqa: F811
+    chat = new_chat()
+    for message, language in (("kuch meetha chahiye", "Hinglish"), ("something else please", "English")):
+        model.script = [show({"label": "Sushi", "query": "sushi"})]
+        intro = chat.send(message)["options"][0]["intro"]
+        assert intro == graph.INSTEAD_INTRO[language]
+        assert f"Write every reply, question and intro in {language}," in model.messages[0].text
 
 
 def test_a_restaurant_name_is_not_a_dish(new_chat, model):  # noqa: F811
     """Delhi has "Biryani" in restaurant names, but no chicken biryani on any menu."""
     chat = new_chat(city="Delhi")
-    model.script = [show({"label": "Biryani", "query": "chicken biryani"}), AIMessage("There is none.")]
-    chat.send("chicken biryani")
-    assert "No menu in Delhi has chicken biryani." in model.messages[-1].content
+    model.script = [show({"label": "Biryani", "query": "chicken biryani"})]
+    missing, instead = chat.send("chicken biryani")["options"][0]["sections"]
+    assert (missing["dishes"], missing["note"]) == ([], "No menu in Delhi has chicken biryani.")
+    assert instead["label"] == INSTEAD and instead["dishes"]
 
 
 def test_one_restaurants_menu(new_chat, model):  # noqa: F811

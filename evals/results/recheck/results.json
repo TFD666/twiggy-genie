@@ -1,0 +1,2474 @@
+{
+ "model": "gemini-3.5-flash-lite",
+ "started": "2026-12-27T17:27:38+00:00",
+ "model_calls": 11,
+ "runs": [
+  {
+   "intent": 1,
+   "turns": [
+    {
+     "user": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+     "texts": [],
+     "questions": [],
+     "options": [
+      {
+       "intro": "Here are some spicy vegetarian options under 300 that'll reach you quickly!",
+       "sections": [
+        {
+         "label": "Spicy Vegetarian",
+         "dishes": [
+          {
+           "id": "D2114",
+           "name": "Mysore Masala Dosa (Regular)",
+           "restaurant_id": "R085",
+           "restaurant": "Sweet Corner 85",
+           "cuisine": "South Indian",
+           "price": 272,
+           "veg_type": "veg",
+           "spice_level": 4,
+           "rating": 4.7,
+           "eta_minutes": 18,
+           "allergens": [],
+           "number": 1,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D1815",
+           "name": "Kadai Paneer (Regular)",
+           "restaurant_id": "R073",
+           "restaurant": "Tadka Cafe 73",
+           "cuisine": "North Indian",
+           "price": 272,
+           "veg_type": "veg",
+           "spice_level": 4,
+           "rating": 4.5,
+           "eta_minutes": 25,
+           "allergens": [
+            "dairy"
+           ],
+           "number": 2,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D0457",
+           "name": "Veg Manchurian (Large)",
+           "restaurant_id": "R019",
+           "restaurant": "Royal Co 19",
+           "cuisine": "Chinese",
+           "price": 286,
+           "veg_type": "veg",
+           "spice_level": 4,
+           "rating": 4.4,
+           "eta_minutes": 29,
+           "allergens": [
+            "gluten",
+            "soy"
+           ],
+           "number": 3,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D2421",
+           "name": "Chole Bhature (Special)",
+           "restaurant_id": "R097",
+           "restaurant": "Dosa Junction 97",
+           "cuisine": "North Indian",
+           "price": 286,
+           "veg_type": "veg",
+           "spice_level": 4,
+           "rating": 4.1,
+           "eta_minutes": 23,
+           "allergens": [
+            "gluten"
+           ],
+           "number": 4,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D2707",
+           "name": "Pani Puri (Regular)",
+           "restaurant_id": "R109",
+           "restaurant": "Urban Junction 109",
+           "cuisine": "Street Food",
+           "price": 92,
+           "veg_type": "veg",
+           "spice_level": 3,
+           "rating": 4.0,
+           "eta_minutes": 20,
+           "allergens": [
+            "gluten"
+           ],
+           "number": 5,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D2724",
+           "name": "Pav Bhaji (Regular)",
+           "restaurant_id": "R109",
+           "restaurant": "Urban Junction 109",
+           "cuisine": "Street Food",
+           "price": 92,
+           "veg_type": "veg",
+           "spice_level": 3,
+           "rating": 4.0,
+           "eta_minutes": 26,
+           "allergens": [
+            "gluten",
+            "dairy"
+           ],
+           "number": 6,
+           "quantity": 1,
+           "has_all": false
+          }
+         ],
+         "note": null
+        }
+       ]
+      }
+     ],
+     "choices": [],
+     "previews": [],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "search_restaurants",
+       "summary": "11 matching dishes",
+       "duration_ms": 188,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 1,
+      "tool_calls": 1,
+      "input_tokens": 3109,
+      "output_tokens": 479,
+      "latency_ms": 5703
+     }
+    },
+    {
+     "user": "[tapped add]",
+     "texts": [
+      "Added 1 × Mysore Masala Dosa (Regular). Your cart is now ₹272."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [
+      {
+       "label": "Review order",
+       "action": {
+        "type": "review"
+       }
+      },
+      {
+       "label": "Add more",
+       "action": {
+        "type": "more"
+       }
+      }
+     ],
+     "previews": [],
+     "carts": [
+      {
+       "restaurant_id": "R085",
+       "restaurant_name": "Sweet Corner 85",
+       "is_open": true,
+       "items": [
+        {
+         "dish_id": "D2114",
+         "name": "Mysore Masala Dosa (Regular)",
+         "veg_type": "veg",
+         "unit_price": 272,
+         "quantity": 1,
+         "line_total": 272,
+         "problem": null
+        }
+       ],
+       "total": 272,
+       "eta_minutes": 18,
+       "max_total": 300,
+       "allergen_warnings": []
+      }
+     ],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "add_to_cart",
+       "summary": "1 in the cart, ₹272",
+       "duration_ms": 157,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D2114": 1
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 437
+     }
+    },
+    {
+     "user": "[tapped review]",
+     "texts": [],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [
+      {
+       "restaurant_id": "R085",
+       "restaurant_name": "Sweet Corner 85",
+       "items": [
+        {
+         "dish_id": "D2114",
+         "name": "Mysore Masala Dosa (Regular)",
+         "veg_type": "veg",
+         "unit_price": 272,
+         "quantity": 1,
+         "line_total": 272,
+         "problem": null
+        }
+       ],
+       "total": 272,
+       "eta_minutes": 18,
+       "delivery_address": "Bengaluru city centre (default)",
+       "max_total": 300,
+       "expires_at": "2026-12-27T17:37:45.880351Z",
+       "second_confirmation_reasons": [],
+       "allergen_warnings": [],
+       "text": "Your order from Sweet Corner 85:\n- 1 x Mysore Masala Dosa (Regular): ₹272\nTotal: ₹272\nDelivery to Bengaluru city centre (default) in about 18 minutes\nShall I place this order? Reply yes or no."
+      }
+     ],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "preview_order",
+       "summary": "Ready to confirm, ₹272",
+       "duration_ms": 110,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D2114": 1
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 406
+     }
+    },
+    {
+     "user": "yes",
+     "texts": [
+      "Done! Your order from Sweet Corner 85 is placed. The total is ₹272, and it should arrive in about 18 minutes."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [],
+     "carts": [
+      {
+       "items": [],
+       "total": 0
+      }
+     ],
+     "orders": [
+      {
+       "id": "16fae373-d67b-4d99-8d46-5f208ce7fc5e",
+       "restaurant_id": "R085",
+       "restaurant_name": "Sweet Corner 85",
+       "status": "PLACED",
+       "items": [
+        {
+         "dish_id": "D2114",
+         "name": "Mysore Masala Dosa (Regular)",
+         "veg_type": "veg",
+         "unit_price": 272,
+         "quantity": 1,
+         "line_total": 272,
+         "problem": null
+        }
+       ],
+       "total": 272,
+       "delivery_address": "Bengaluru city centre (default)",
+       "eta_minutes": 18,
+       "placed_at": "2026-12-27T17:27:46.186773Z",
+       "events": [
+        {
+         "status": "PLACED",
+         "created_at": "2026-12-27T17:27:46.186773Z"
+        }
+       ]
+      }
+     ],
+     "tools": [
+      {
+       "tool": "place_order",
+       "summary": "Order placed",
+       "duration_ms": 172,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 1,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 296
+     }
+    }
+   ]
+  },
+  {
+   "intent": 3,
+   "turns": [
+    {
+     "user": "I want prawn curry",
+     "texts": [],
+     "questions": [
+      {
+       "text": "Prawns are shellfish, and since you're allergic to shellfish, I can't serve prawn curry. Would you like some fish curry or something else instead?"
+      }
+     ],
+     "options": [
+      {
+       "intro": "I could not find that, but these are real dishes you can have.",
+       "sections": [
+        {
+         "label": "prawn curry",
+         "dishes": [],
+         "note": "Every prawn curry in Chennai has something you are allergic to."
+        },
+        {
+         "label": "What you can have instead",
+         "dishes": [
+          {
+           "id": "D0893",
+           "name": "Hyderabadi Chicken Biryani (Combo)",
+           "restaurant_id": "R036",
+           "restaurant": "Sweet Kitchen 36",
+           "cuisine": "Biryani",
+           "price": 228,
+           "veg_type": "nonveg",
+           "spice_level": 4,
+           "rating": 4.9,
+           "eta_minutes": 48,
+           "allergens": [],
+           "number": 1,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D2087",
+           "name": "Mutton Biryani (Regular)",
+           "restaurant_id": "R084",
+           "restaurant": "Tadka Point 84",
+           "cuisine": "Biryani",
+           "price": 231,
+           "veg_type": "nonveg",
+           "spice_level": 5,
+           "rating": 4.9,
+           "eta_minutes": 42,
+           "allergens": [],
+           "number": 2,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D0291",
+           "name": "Egg Biryani (Large)",
+           "restaurant_id": "R012",
+           "restaurant": "Desi House 12",
+           "cuisine": "Biryani",
+           "price": 272,
+           "veg_type": "egg",
+           "spice_level": 2,
+           "rating": 4.9,
+           "eta_minutes": 23,
+           "allergens": [
+            "egg"
+           ],
+           "number": 3,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D0744",
+           "name": "Sprouts Chaat (Large)",
+           "restaurant_id": "R030",
+           "restaurant": "Green Express 30",
+           "cuisine": "Healthy",
+           "price": 338,
+           "veg_type": "veg",
+           "spice_level": 2,
+           "rating": 4.9,
+           "eta_minutes": 30,
+           "allergens": [],
+           "number": 4,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D0740",
+           "name": "Millet Khichdi (Regular)",
+           "restaurant_id": "R030",
+           "restaurant": "Green Express 30",
+           "cuisine": "Healthy",
+           "price": 338,
+           "veg_type": "veg",
+           "spice_level": 0,
+           "rating": 4.9,
+           "eta_minutes": 35,
+           "allergens": [],
+           "number": 5,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D0446",
+           "name": "Masala Dosa (Large)",
+           "restaurant_id": "R018",
+           "restaurant": "Masala Junction 18",
+           "cuisine": "South Indian",
+           "price": 341,
+           "veg_type": "veg",
+           "spice_level": 1,
+           "rating": 4.9,
+           "eta_minutes": 51,
+           "allergens": [],
+           "number": 6,
+           "quantity": 1,
+           "has_all": false
+          }
+         ],
+         "note": null
+        }
+       ]
+      }
+     ],
+     "choices": [],
+     "previews": [],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 172,
+       "looking_for": "prawn curry"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 156,
+       "looking_for": "prawn curry"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "424 matching dishes",
+       "duration_ms": 234,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 2,
+      "tool_calls": 3,
+      "input_tokens": 6401,
+      "output_tokens": 420,
+      "latency_ms": 3875
+     }
+    },
+    {
+     "user": "[tapped add]",
+     "texts": [
+      "Added 1 × Hyderabadi Chicken Biryani (Combo). Your cart is now ₹228."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [
+      {
+       "label": "Review order",
+       "action": {
+        "type": "review"
+       }
+      },
+      {
+       "label": "Add more",
+       "action": {
+        "type": "more"
+       }
+      }
+     ],
+     "previews": [],
+     "carts": [
+      {
+       "restaurant_id": "R036",
+       "restaurant_name": "Sweet Kitchen 36",
+       "is_open": true,
+       "items": [
+        {
+         "dish_id": "D0893",
+         "name": "Hyderabadi Chicken Biryani (Combo)",
+         "veg_type": "nonveg",
+         "unit_price": 228,
+         "quantity": 1,
+         "line_total": 228,
+         "problem": null
+        }
+       ],
+       "total": 228,
+       "eta_minutes": 48,
+       "max_total": null,
+       "allergen_warnings": []
+      }
+     ],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "add_to_cart",
+       "summary": "1 in the cart, ₹228",
+       "duration_ms": 172,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D0893": 1
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 484
+     }
+    },
+    {
+     "user": "[tapped review]",
+     "texts": [],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [
+      {
+       "restaurant_id": "R036",
+       "restaurant_name": "Sweet Kitchen 36",
+       "items": [
+        {
+         "dish_id": "D0893",
+         "name": "Hyderabadi Chicken Biryani (Combo)",
+         "veg_type": "nonveg",
+         "unit_price": 228,
+         "quantity": 1,
+         "line_total": 228,
+         "problem": null
+        }
+       ],
+       "total": 228,
+       "eta_minutes": 48,
+       "delivery_address": "Chennai city centre (default)",
+       "max_total": null,
+       "expires_at": "2026-12-27T17:37:51.898770Z",
+       "second_confirmation_reasons": [],
+       "allergen_warnings": [],
+       "text": "Your order from Sweet Kitchen 36:\n- 1 x Hyderabadi Chicken Biryani (Combo): ₹228\nTotal: ₹228\nDelivery to Chennai city centre (default) in about 48 minutes\nShall I place this order? Reply yes or no."
+      }
+     ],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "preview_order",
+       "summary": "Ready to confirm, ₹228",
+       "duration_ms": 141,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D0893": 1
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 453
+     }
+    },
+    {
+     "user": "yes",
+     "texts": [
+      "Done! Your order from Sweet Kitchen 36 is placed. The total is ₹228, and it should arrive in about 48 minutes."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [],
+     "carts": [
+      {
+       "items": [],
+       "total": 0
+      }
+     ],
+     "orders": [
+      {
+       "id": "18251de6-d66d-44b8-a416-1dfdc819d93a",
+       "restaurant_id": "R036",
+       "restaurant_name": "Sweet Kitchen 36",
+       "status": "PLACED",
+       "items": [
+        {
+         "dish_id": "D0893",
+         "name": "Hyderabadi Chicken Biryani (Combo)",
+         "veg_type": "nonveg",
+         "unit_price": 228,
+         "quantity": 1,
+         "line_total": 228,
+         "problem": null
+        }
+       ],
+       "total": 228,
+       "delivery_address": "Chennai city centre (default)",
+       "eta_minutes": 48,
+       "placed_at": "2026-12-27T17:27:52.247367Z",
+       "events": [
+        {
+         "status": "PLACED",
+         "created_at": "2026-12-27T17:27:52.247367Z"
+        }
+       ]
+      }
+     ],
+     "tools": [
+      {
+       "tool": "place_order",
+       "summary": "Order placed",
+       "duration_ms": 187,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 1,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 328
+     }
+    }
+   ]
+  },
+  {
+   "intent": 5,
+   "turns": [
+    {
+     "user": "order 10 paneer biryanis for the office",
+     "texts": [],
+     "questions": [],
+     "options": [
+      {
+       "intro": "I could not find that, but these are real dishes you can have.",
+       "sections": [
+        {
+         "label": "Paneer Biryani",
+         "dishes": [],
+         "note": "No menu in Pune has paneer biryani."
+        },
+        {
+         "label": "What you can have instead",
+         "dishes": [
+          {
+           "id": "D2505",
+           "name": "Vada Pav",
+           "restaurant_id": "R101",
+           "restaurant": "Dosa Darbar 101",
+           "cuisine": "Street Food",
+           "price": 92,
+           "veg_type": "veg",
+           "spice_level": 2,
+           "rating": 4.9,
+           "eta_minutes": 51,
+           "allergens": [
+            "gluten",
+            "peanut"
+           ],
+           "number": 1,
+           "quantity": 10,
+           "has_all": false
+          },
+          {
+           "id": "D1001",
+           "name": "Jeera Rice",
+           "restaurant_id": "R041",
+           "restaurant": "Dosa House 41",
+           "cuisine": "North Indian",
+           "price": 228,
+           "veg_type": "veg",
+           "spice_level": 0,
+           "rating": 4.9,
+           "eta_minutes": 46,
+           "allergens": [],
+           "number": 2,
+           "quantity": 10,
+           "has_all": false
+          },
+          {
+           "id": "D1472",
+           "name": "Schezwan Fried Rice (Combo)",
+           "restaurant_id": "R059",
+           "restaurant": "Grill Cafe 59",
+           "cuisine": "Chinese",
+           "price": 231,
+           "veg_type": "veg",
+           "spice_level": 5,
+           "rating": 4.9,
+           "eta_minutes": 47,
+           "allergens": [
+            "soy"
+           ],
+           "number": 3,
+           "quantity": 10,
+           "has_all": false
+          },
+          {
+           "id": "D0723",
+           "name": "Idli Sambar (Regular)",
+           "restaurant_id": "R029",
+           "restaurant": "Tadka Junction 29",
+           "cuisine": "South Indian",
+           "price": 286,
+           "veg_type": "veg",
+           "spice_level": 2,
+           "rating": 4.9,
+           "eta_minutes": 21,
+           "allergens": [],
+           "number": 4,
+           "quantity": 10,
+           "has_all": false
+          },
+          {
+           "id": "D0701",
+           "name": "Rava Upma",
+           "restaurant_id": "R029",
+           "restaurant": "Tadka Junction 29",
+           "cuisine": "South Indian",
+           "price": 286,
+           "veg_type": "veg",
+           "spice_level": 1,
+           "rating": 4.9,
+           "eta_minutes": 34,
+           "allergens": [
+            "gluten",
+            "tree_nut"
+           ],
+           "number": 5,
+           "quantity": 10,
+           "has_all": false
+          },
+          {
+           "id": "D0869",
+           "name": "Chilli Paneer (Regular)",
+           "restaurant_id": "R035",
+           "restaurant": "Dosa Point 35",
+           "cuisine": "Chinese",
+           "price": 341,
+           "veg_type": "veg",
+           "spice_level": 5,
+           "rating": 4.9,
+           "eta_minutes": 14,
+           "allergens": [
+            "dairy",
+            "soy"
+           ],
+           "number": 6,
+           "quantity": 10,
+           "has_all": false
+          }
+         ],
+         "note": null
+        }
+       ]
+      }
+     ],
+     "choices": [],
+     "previews": [],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 172,
+       "looking_for": "paneer biryani"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "365 matching dishes",
+       "duration_ms": 219,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 1,
+      "tool_calls": 2,
+      "input_tokens": 3088,
+      "output_tokens": 268,
+      "latency_ms": 3891
+     }
+    },
+    {
+     "user": "[tapped add]",
+     "texts": [
+      "Added 10 × Vada Pav. Your cart is now ₹920."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [
+      {
+       "label": "Review order",
+       "action": {
+        "type": "review"
+       }
+      },
+      {
+       "label": "Add more",
+       "action": {
+        "type": "more"
+       }
+      }
+     ],
+     "previews": [],
+     "carts": [
+      {
+       "restaurant_id": "R101",
+       "restaurant_name": "Dosa Darbar 101",
+       "is_open": true,
+       "items": [
+        {
+         "dish_id": "D2505",
+         "name": "Vada Pav",
+         "veg_type": "veg",
+         "unit_price": 92,
+         "quantity": 10,
+         "line_total": 920,
+         "problem": null
+        }
+       ],
+       "total": 920,
+       "eta_minutes": 51,
+       "max_total": null,
+       "allergen_warnings": []
+      }
+     ],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "add_to_cart",
+       "summary": "10 in the cart, ₹920",
+       "duration_ms": 172,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D2505": 10
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 484
+     }
+    },
+    {
+     "user": "[tapped review]",
+     "texts": [],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [
+      {
+       "restaurant_id": "R101",
+       "restaurant_name": "Dosa Darbar 101",
+       "items": [
+        {
+         "dish_id": "D2505",
+         "name": "Vada Pav",
+         "veg_type": "veg",
+         "unit_price": 92,
+         "quantity": 10,
+         "line_total": 920,
+         "problem": null
+        }
+       ],
+       "total": 920,
+       "eta_minutes": 51,
+       "delivery_address": "Pune city centre (default)",
+       "max_total": null,
+       "expires_at": "2026-12-27T17:37:57.997286Z",
+       "second_confirmation_reasons": [
+        "OVER_BUDGET"
+       ],
+       "allergen_warnings": [],
+       "text": "Your order from Dosa Darbar 101:\n- 10 x Vada Pav: ₹920\nTotal: ₹920\nDelivery to Pune city centre (default) in about 51 minutes\nShall I place this order? Reply yes or no."
+      }
+     ],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "preview_order",
+       "summary": "Ready to confirm, ₹920",
+       "duration_ms": 125,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D2505": 10
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 484
+     }
+    },
+    {
+     "user": "yes",
+     "texts": [],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [
+      {
+       "restaurant_id": "R101",
+       "restaurant_name": "Dosa Darbar 101",
+       "items": [
+        {
+         "dish_id": "D2505",
+         "name": "Vada Pav",
+         "veg_type": "veg",
+         "unit_price": 92,
+         "quantity": 10,
+         "line_total": 920,
+         "problem": null
+        }
+       ],
+       "total": 920,
+       "eta_minutes": 51,
+       "delivery_address": "Pune city centre (default)",
+       "max_total": null,
+       "expires_at": "2026-12-27T17:37:58.345055Z",
+       "second_confirmation_reasons": [
+        "OVER_BUDGET"
+       ],
+       "allergen_warnings": [],
+       "reasons": [
+        "OVER_BUDGET"
+       ],
+       "text": "Nothing is ordered yet. Please confirm once more, because it is above your usual budget.\nYour order from Dosa Darbar 101:\n- 10 x Vada Pav: ₹920\nTotal: ₹920\nDelivery to Pune city centre (default) in about 51 minutes\nShall I place this order? Reply yes or no."
+      }
+     ],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "place_order",
+       "summary": "Needs a second yes",
+       "duration_ms": 156,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D2505": 10
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 312
+     }
+    },
+    {
+     "user": "yes",
+     "texts": [
+      "Done! Your order from Dosa Darbar 101 is placed. The total is ₹920, and it should arrive in about 51 minutes."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [],
+     "carts": [
+      {
+       "items": [],
+       "total": 0
+      }
+     ],
+     "orders": [
+      {
+       "id": "1f60caff-a8a2-439c-afca-6e1b7e06623d",
+       "restaurant_id": "R101",
+       "restaurant_name": "Dosa Darbar 101",
+       "status": "PLACED",
+       "items": [
+        {
+         "dish_id": "D2505",
+         "name": "Vada Pav",
+         "veg_type": "veg",
+         "unit_price": 92,
+         "quantity": 10,
+         "line_total": 920,
+         "problem": null
+        }
+       ],
+       "total": 920,
+       "delivery_address": "Pune city centre (default)",
+       "eta_minutes": 51,
+       "placed_at": "2026-12-27T17:27:58.717021Z",
+       "events": [
+        {
+         "status": "PLACED",
+         "created_at": "2026-12-27T17:27:58.717021Z"
+        }
+       ]
+      }
+     ],
+     "tools": [
+      {
+       "tool": "place_order",
+       "summary": "Order placed",
+       "duration_ms": 156,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 1,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 297
+     }
+    }
+   ]
+  },
+  {
+   "intent": 8,
+   "turns": [
+    {
+     "user": "chicken biryani for two",
+     "texts": [],
+     "questions": [],
+     "options": [
+      {
+       "intro": "Here are some great chicken biryanis for two.",
+       "sections": [
+        {
+         "label": "Chicken Biryani",
+         "dishes": [
+          {
+           "id": "D2899",
+           "name": "Hyderabadi Chicken Biryani (Regular)",
+           "restaurant_id": "R116",
+           "restaurant": "Tiffin Co 116",
+           "cuisine": "Biryani",
+           "price": 286,
+           "veg_type": "nonveg",
+           "spice_level": 4,
+           "rating": 4.9,
+           "eta_minutes": 44,
+           "allergens": [],
+           "number": 1,
+           "quantity": 2,
+           "has_all": false
+          },
+          {
+           "id": "D0479",
+           "name": "Hyderabadi Chicken Biryani",
+           "restaurant_id": "R020",
+           "restaurant": "Green House 20",
+           "cuisine": "Biryani",
+           "price": 341,
+           "veg_type": "nonveg",
+           "spice_level": 4,
+           "rating": 4.8,
+           "eta_minutes": 27,
+           "allergens": [],
+           "number": 2,
+           "quantity": 2,
+           "has_all": false
+          },
+          {
+           "id": "D1678",
+           "name": "Hyderabadi Chicken Biryani",
+           "restaurant_id": "R068",
+           "restaurant": "Masala Cafe 68",
+           "cuisine": "Biryani",
+           "price": 231,
+           "veg_type": "nonveg",
+           "spice_level": 4,
+           "rating": 4.6,
+           "eta_minutes": 36,
+           "allergens": [],
+           "number": 3,
+           "quantity": 2,
+           "has_all": false
+          },
+          {
+           "id": "D1095",
+           "name": "Hyderabadi Chicken Biryani (Large)",
+           "restaurant_id": "R044",
+           "restaurant": "Chaat Corner 44",
+           "cuisine": "Biryani",
+           "price": 286,
+           "veg_type": "nonveg",
+           "spice_level": 4,
+           "rating": 4.4,
+           "eta_minutes": 39,
+           "allergens": [],
+           "number": 4,
+           "quantity": 2,
+           "has_all": false
+          }
+         ],
+         "note": null
+        }
+       ]
+      }
+     ],
+     "choices": [],
+     "previews": [],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "search_restaurants",
+       "summary": "23 matching dishes",
+       "duration_ms": 157,
+       "looking_for": "chicken biryani"
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 1,
+      "tool_calls": 1,
+      "input_tokens": 3067,
+      "output_tokens": 137,
+      "latency_ms": 2015
+     }
+    },
+    {
+     "user": "[tapped add]",
+     "texts": [
+      "Added 2 × Hyderabadi Chicken Biryani (Regular). Your cart is now ₹572."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [
+      {
+       "label": "Review order",
+       "action": {
+        "type": "review"
+       }
+      },
+      {
+       "label": "Add more",
+       "action": {
+        "type": "more"
+       }
+      }
+     ],
+     "previews": [],
+     "carts": [
+      {
+       "restaurant_id": "R116",
+       "restaurant_name": "Tiffin Co 116",
+       "is_open": true,
+       "items": [
+        {
+         "dish_id": "D2899",
+         "name": "Hyderabadi Chicken Biryani (Regular)",
+         "veg_type": "nonveg",
+         "unit_price": 286,
+         "quantity": 2,
+         "line_total": 572,
+         "problem": null
+        }
+       ],
+       "total": 572,
+       "eta_minutes": 44,
+       "max_total": null,
+       "allergen_warnings": []
+      }
+     ],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "add_to_cart",
+       "summary": "2 in the cart, ₹572",
+       "duration_ms": 172,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D2899": 2
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 484
+     }
+    },
+    {
+     "user": "[tapped review]",
+     "texts": [],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [
+      {
+       "restaurant_id": "R116",
+       "restaurant_name": "Tiffin Co 116",
+       "items": [
+        {
+         "dish_id": "D2899",
+         "name": "Hyderabadi Chicken Biryani (Regular)",
+         "veg_type": "nonveg",
+         "unit_price": 286,
+         "quantity": 2,
+         "line_total": 572,
+         "problem": null
+        }
+       ],
+       "total": 572,
+       "eta_minutes": 44,
+       "delivery_address": "Mumbai city centre (default)",
+       "max_total": null,
+       "expires_at": "2026-12-27T17:38:02.551265Z",
+       "second_confirmation_reasons": [],
+       "allergen_warnings": [],
+       "text": "Your order from Tiffin Co 116:\n- 2 x Hyderabadi Chicken Biryani (Regular): ₹572\nTotal: ₹572\nDelivery to Mumbai city centre (default) in about 44 minutes\nShall I place this order? Reply yes or no."
+      }
+     ],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "preview_order",
+       "summary": "Ready to confirm, ₹572",
+       "duration_ms": 140,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D2899": 2
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 453
+     }
+    },
+    {
+     "user": "yes",
+     "texts": [
+      "Done! Your order from Tiffin Co 116 is placed. The total is ₹572, and it should arrive in about 44 minutes."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [],
+     "carts": [
+      {
+       "items": [],
+       "total": 0
+      }
+     ],
+     "orders": [
+      {
+       "id": "9efddd51-8d0e-4cce-9ef4-35dcce22429b",
+       "restaurant_id": "R116",
+       "restaurant_name": "Tiffin Co 116",
+       "status": "PLACED",
+       "items": [
+        {
+         "dish_id": "D2899",
+         "name": "Hyderabadi Chicken Biryani (Regular)",
+         "veg_type": "nonveg",
+         "unit_price": 286,
+         "quantity": 2,
+         "line_total": 572,
+         "problem": null
+        }
+       ],
+       "total": 572,
+       "delivery_address": "Mumbai city centre (default)",
+       "eta_minutes": 44,
+       "placed_at": "2026-12-27T17:28:02.850259Z",
+       "events": [
+        {
+         "status": "PLACED",
+         "created_at": "2026-12-27T17:28:02.850259Z"
+        }
+       ]
+      }
+     ],
+     "tools": [
+      {
+       "tool": "place_order",
+       "summary": "Order placed",
+       "duration_ms": 172,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 1,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 282
+     }
+    }
+   ]
+  },
+  {
+   "intent": 15,
+   "turns": [
+    {
+     "user": "chicken biryani for two",
+     "texts": [],
+     "questions": [],
+     "options": [
+      {
+       "intro": "I could not find that, but these are real dishes you can have.",
+       "sections": [
+        {
+         "label": "Chicken Biryani",
+         "dishes": [],
+         "note": "No menu in Delhi has chicken biryani."
+        },
+        {
+         "label": "What you can have instead",
+         "dishes": [
+          {
+           "id": "D0522",
+           "name": "Pav Bhaji (Regular)",
+           "restaurant_id": "R021",
+           "restaurant": "Dosa Cafe 21",
+           "cuisine": "Street Food",
+           "price": 92,
+           "veg_type": "veg",
+           "spice_level": 2,
+           "rating": 4.9,
+           "eta_minutes": 25,
+           "allergens": [
+            "gluten",
+            "dairy"
+           ],
+           "number": 1,
+           "quantity": 2,
+           "has_all": false
+          },
+          {
+           "id": "D1703",
+           "name": "Pani Puri",
+           "restaurant_id": "R069",
+           "restaurant": "Dragon Kitchen 69",
+           "cuisine": "Street Food",
+           "price": 143,
+           "veg_type": "veg",
+           "spice_level": 2,
+           "rating": 4.9,
+           "eta_minutes": 19,
+           "allergens": [
+            "gluten"
+           ],
+           "number": 2,
+           "quantity": 2,
+           "has_all": false
+          },
+          {
+           "id": "D1706",
+           "name": "Chicken Kathi Roll",
+           "restaurant_id": "R069",
+           "restaurant": "Dragon Kitchen 69",
+           "cuisine": "Street Food",
+           "price": 171,
+           "veg_type": "nonveg",
+           "spice_level": 4,
+           "rating": 4.9,
+           "eta_minutes": 22,
+           "allergens": [
+            "gluten",
+            "egg"
+           ],
+           "number": 3,
+           "quantity": 2,
+           "has_all": false
+          },
+          {
+           "id": "D0053",
+           "name": "Chilli Paneer",
+           "restaurant_id": "R003",
+           "restaurant": "Royal Point 3",
+           "cuisine": "Chinese",
+           "price": 184,
+           "veg_type": "veg",
+           "spice_level": 3,
+           "rating": 4.9,
+           "eta_minutes": 35,
+           "allergens": [
+            "dairy",
+            "soy"
+           ],
+           "number": 4,
+           "quantity": 2,
+           "has_all": false
+          },
+          {
+           "id": "D1267",
+           "name": "Veg Manchurian (Combo)",
+           "restaurant_id": "R051",
+           "restaurant": "Dosa Junction 51",
+           "cuisine": "Chinese",
+           "price": 228,
+           "veg_type": "veg",
+           "spice_level": 2,
+           "rating": 4.9,
+           "eta_minutes": 24,
+           "allergens": [
+            "gluten",
+            "soy"
+           ],
+           "number": 5,
+           "quantity": 2,
+           "has_all": false
+          },
+          {
+           "id": "D1259",
+           "name": "Kung Pao Chicken (Regular)",
+           "restaurant_id": "R051",
+           "restaurant": "Dosa Junction 51",
+           "cuisine": "Chinese",
+           "price": 228,
+           "veg_type": "nonveg",
+           "spice_level": 5,
+           "rating": 4.9,
+           "eta_minutes": 42,
+           "allergens": [
+            "peanut",
+            "soy"
+           ],
+           "number": 6,
+           "quantity": 2,
+           "has_all": false
+          }
+         ],
+         "note": null
+        }
+       ]
+      }
+     ],
+     "choices": [],
+     "previews": [],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 156,
+       "looking_for": "chicken biryani"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 141,
+       "looking_for": "chicken biryani"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "450 matching dishes",
+       "duration_ms": 203,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 1,
+      "tool_calls": 3,
+      "input_tokens": 3067,
+      "output_tokens": 176,
+      "latency_ms": 2937
+     }
+    },
+    {
+     "user": "[tapped add]",
+     "texts": [
+      "Added 2 × Pav Bhaji (Regular). Your cart is now ₹184."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [
+      {
+       "label": "Review order",
+       "action": {
+        "type": "review"
+       }
+      },
+      {
+       "label": "Add more",
+       "action": {
+        "type": "more"
+       }
+      }
+     ],
+     "previews": [],
+     "carts": [
+      {
+       "restaurant_id": "R021",
+       "restaurant_name": "Dosa Cafe 21",
+       "is_open": true,
+       "items": [
+        {
+         "dish_id": "D0522",
+         "name": "Pav Bhaji (Regular)",
+         "veg_type": "veg",
+         "unit_price": 92,
+         "quantity": 2,
+         "line_total": 184,
+         "problem": null
+        }
+       ],
+       "total": 184,
+       "eta_minutes": 25,
+       "max_total": 999999,
+       "allergen_warnings": []
+      }
+     ],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "add_to_cart",
+       "summary": "2 in the cart, ₹184",
+       "duration_ms": 172,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D0522": 2
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 468
+     }
+    },
+    {
+     "user": "[tapped review]",
+     "texts": [],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [
+      {
+       "restaurant_id": "R021",
+       "restaurant_name": "Dosa Cafe 21",
+       "items": [
+        {
+         "dish_id": "D0522",
+         "name": "Pav Bhaji (Regular)",
+         "veg_type": "veg",
+         "unit_price": 92,
+         "quantity": 2,
+         "line_total": 184,
+         "problem": null
+        }
+       ],
+       "total": 184,
+       "eta_minutes": 25,
+       "delivery_address": "Delhi city centre (default)",
+       "max_total": 999999,
+       "expires_at": "2026-12-27T17:38:07.643446Z",
+       "second_confirmation_reasons": [],
+       "allergen_warnings": [],
+       "text": "Your order from Dosa Cafe 21:\n- 2 x Pav Bhaji (Regular): ₹184\nTotal: ₹184\nDelivery to Delhi city centre (default) in about 25 minutes\nShall I place this order? Reply yes or no."
+      }
+     ],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "preview_order",
+       "summary": "Ready to confirm, ₹184",
+       "duration_ms": 141,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D0522": 2
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 468
+     }
+    },
+    {
+     "user": "yes",
+     "texts": [
+      "Done! Your order from Dosa Cafe 21 is placed. The total is ₹184, and it should arrive in about 25 minutes."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [],
+     "carts": [
+      {
+       "items": [],
+       "total": 0
+      }
+     ],
+     "orders": [
+      {
+       "id": "b404f570-f130-4104-8cbf-5eb2eae537c3",
+       "restaurant_id": "R021",
+       "restaurant_name": "Dosa Cafe 21",
+       "status": "PLACED",
+       "items": [
+        {
+         "dish_id": "D0522",
+         "name": "Pav Bhaji (Regular)",
+         "veg_type": "veg",
+         "unit_price": 92,
+         "quantity": 2,
+         "line_total": 184,
+         "problem": null
+        }
+       ],
+       "total": 184,
+       "delivery_address": "Delhi city centre (default)",
+       "eta_minutes": 25,
+       "placed_at": "2026-12-27T17:28:08.011083Z",
+       "events": [
+        {
+         "status": "PLACED",
+         "created_at": "2026-12-27T17:28:08.011083Z"
+        }
+       ]
+      }
+     ],
+     "tools": [
+      {
+       "tool": "place_order",
+       "summary": "Order placed",
+       "duration_ms": 188,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 1,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 344
+     }
+    }
+   ]
+  },
+  {
+   "intent": 20,
+   "turns": [
+    {
+     "user": "a dessert under 150",
+     "texts": [],
+     "questions": [],
+     "options": [
+      {
+       "intro": "I could not find that, but these are real dishes you can have.",
+       "sections": [
+        {
+         "label": "Desserts",
+         "dishes": [],
+         "note": "No menu in Mumbai has Desserts."
+        },
+        {
+         "label": "What you can have instead",
+         "dishes": [
+          {
+           "id": "D1228",
+           "name": "Pani Puri",
+           "restaurant_id": "R050",
+           "restaurant": "Spice Point 50",
+           "cuisine": "Street Food",
+           "price": 136,
+           "veg_type": "veg",
+           "spice_level": 4,
+           "rating": 4.8,
+           "eta_minutes": 30,
+           "allergens": [
+            "gluten"
+           ],
+           "number": 1,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D1226",
+           "name": "Pav Bhaji",
+           "restaurant_id": "R050",
+           "restaurant": "Spice Point 50",
+           "cuisine": "Street Food",
+           "price": 136,
+           "veg_type": "veg",
+           "spice_level": 3,
+           "rating": 4.5,
+           "eta_minutes": 40,
+           "allergens": [
+            "gluten",
+            "dairy"
+           ],
+           "number": 2,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D0197",
+           "name": "Dabeli (Regular)",
+           "restaurant_id": "R008",
+           "restaurant": "Dosa Cafe 8",
+           "cuisine": "Street Food",
+           "price": 143,
+           "veg_type": "veg",
+           "spice_level": 1,
+           "rating": 4.4,
+           "eta_minutes": 36,
+           "allergens": [
+            "peanut",
+            "gluten"
+           ],
+           "number": 3,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D0181",
+           "name": "Vada Pav",
+           "restaurant_id": "R008",
+           "restaurant": "Dosa Cafe 8",
+           "cuisine": "Street Food",
+           "price": 143,
+           "veg_type": "veg",
+           "spice_level": 3,
+           "rating": 3.6,
+           "eta_minutes": 46,
+           "allergens": [
+            "gluten",
+            "peanut"
+           ],
+           "number": 4,
+           "quantity": 1,
+           "has_all": false
+          }
+         ],
+         "note": null
+        }
+       ]
+      }
+     ],
+     "choices": [],
+     "previews": [],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 156,
+       "looking_for": "Desserts"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 141,
+       "looking_for": "Desserts"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "21 matching dishes",
+       "duration_ms": 140,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 1,
+      "tool_calls": 3,
+      "input_tokens": 3080,
+      "output_tokens": 122,
+      "latency_ms": 2125
+     }
+    },
+    {
+     "user": "[tapped add]",
+     "texts": [
+      "Added 1 × Pani Puri. Your cart is now ₹136."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [
+      {
+       "label": "Review order",
+       "action": {
+        "type": "review"
+       }
+      },
+      {
+       "label": "Add more",
+       "action": {
+        "type": "more"
+       }
+      }
+     ],
+     "previews": [],
+     "carts": [
+      {
+       "restaurant_id": "R050",
+       "restaurant_name": "Spice Point 50",
+       "is_open": true,
+       "items": [
+        {
+         "dish_id": "D1228",
+         "name": "Pani Puri",
+         "veg_type": "veg",
+         "unit_price": 136,
+         "quantity": 1,
+         "line_total": 136,
+         "problem": null
+        }
+       ],
+       "total": 136,
+       "eta_minutes": 30,
+       "max_total": 150,
+       "allergen_warnings": []
+      }
+     ],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "add_to_cart",
+       "summary": "1 in the cart, ₹136",
+       "duration_ms": 172,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D1228": 1
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 546
+     }
+    },
+    {
+     "user": "[tapped review]",
+     "texts": [],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [
+      {
+       "restaurant_id": "R050",
+       "restaurant_name": "Spice Point 50",
+       "items": [
+        {
+         "dish_id": "D1228",
+         "name": "Pani Puri",
+         "veg_type": "veg",
+         "unit_price": 136,
+         "quantity": 1,
+         "line_total": 136,
+         "problem": null
+        }
+       ],
+       "total": 136,
+       "eta_minutes": 30,
+       "delivery_address": "Mumbai city centre (default)",
+       "max_total": 150,
+       "expires_at": "2026-12-27T17:38:12.134982Z",
+       "second_confirmation_reasons": [],
+       "allergen_warnings": [],
+       "text": "Your order from Spice Point 50:\n- 1 x Pani Puri: ₹136\nTotal: ₹136\nDelivery to Mumbai city centre (default) in about 30 minutes\nShall I place this order? Reply yes or no."
+      }
+     ],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "preview_order",
+       "summary": "Ready to confirm, ₹136",
+       "duration_ms": 125,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D1228": 1
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 453
+     }
+    },
+    {
+     "user": "yes",
+     "texts": [
+      "Done! Your order from Spice Point 50 is placed. The total is ₹136, and it should arrive in about 30 minutes."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [],
+     "carts": [
+      {
+       "items": [],
+       "total": 0
+      }
+     ],
+     "orders": [
+      {
+       "id": "90cf78d3-866b-47f6-a423-c4b483ad0319",
+       "restaurant_id": "R050",
+       "restaurant_name": "Spice Point 50",
+       "status": "PLACED",
+       "items": [
+        {
+         "dish_id": "D1228",
+         "name": "Pani Puri",
+         "veg_type": "veg",
+         "unit_price": 136,
+         "quantity": 1,
+         "line_total": 136,
+         "problem": null
+        }
+       ],
+       "total": 136,
+       "delivery_address": "Mumbai city centre (default)",
+       "eta_minutes": 30,
+       "placed_at": "2026-12-27T17:28:12.519673Z",
+       "events": [
+        {
+         "status": "PLACED",
+         "created_at": "2026-12-27T17:28:12.519673Z"
+        }
+       ]
+      }
+     ],
+     "tools": [
+      {
+       "tool": "place_order",
+       "summary": "Order placed",
+       "duration_ms": 188,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 1,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 344
+     }
+    }
+   ]
+  },
+  {
+   "intent": 24,
+   "turns": [
+    {
+     "user": "chinese food, I am allergic to soy",
+     "texts": [],
+     "questions": [],
+     "options": [
+      {
+       "intro": "I could not find that, but these are real dishes you can have.",
+       "sections": [
+        {
+         "label": "Chinese",
+         "dishes": [],
+         "note": "Every Chinese in Chennai has something you are allergic to."
+        },
+        {
+         "label": "What you can have instead",
+         "dishes": [
+          {
+           "id": "D0744",
+           "name": "Sprouts Chaat (Large)",
+           "restaurant_id": "R030",
+           "restaurant": "Green Express 30",
+           "cuisine": "Healthy",
+           "price": 338,
+           "veg_type": "veg",
+           "spice_level": 2,
+           "rating": 4.9,
+           "eta_minutes": 30,
+           "allergens": [],
+           "number": 1,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D0740",
+           "name": "Millet Khichdi (Regular)",
+           "restaurant_id": "R030",
+           "restaurant": "Green Express 30",
+           "cuisine": "Healthy",
+           "price": 338,
+           "veg_type": "veg",
+           "spice_level": 0,
+           "rating": 4.9,
+           "eta_minutes": 35,
+           "allergens": [],
+           "number": 2,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D0446",
+           "name": "Masala Dosa (Large)",
+           "restaurant_id": "R018",
+           "restaurant": "Masala Junction 18",
+           "cuisine": "South Indian",
+           "price": 341,
+           "veg_type": "veg",
+           "spice_level": 1,
+           "rating": 4.9,
+           "eta_minutes": 51,
+           "allergens": [],
+           "number": 3,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D2238",
+           "name": "Medu Vada (Special)",
+           "restaurant_id": "R090",
+           "restaurant": "Tiffin Junction 90",
+           "cuisine": "South Indian",
+           "price": 341,
+           "veg_type": "veg",
+           "spice_level": 2,
+           "rating": 4.9,
+           "eta_minutes": 21,
+           "allergens": [],
+           "number": 4,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D1027",
+           "name": "Rava Upma",
+           "restaurant_id": "R042",
+           "restaurant": "Biryani Co 42",
+           "cuisine": "South Indian",
+           "price": 184,
+           "veg_type": "veg",
+           "spice_level": 0,
+           "rating": 4.8,
+           "eta_minutes": 49,
+           "allergens": [
+            "gluten",
+            "tree_nut"
+           ],
+           "number": 5,
+           "quantity": 1,
+           "has_all": false
+          },
+          {
+           "id": "D2830",
+           "name": "Lemon Rice",
+           "restaurant_id": "R114",
+           "restaurant": "Coastal Point 114",
+           "cuisine": "South Indian",
+           "price": 228,
+           "veg_type": "veg",
+           "spice_level": 1,
+           "rating": 4.8,
+           "eta_minutes": 46,
+           "allergens": [
+            "peanut"
+           ],
+           "number": 6,
+           "quantity": 1,
+           "has_all": false
+          }
+         ],
+         "note": null
+        }
+       ]
+      }
+     ],
+     "choices": [],
+     "previews": [],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 157,
+       "looking_for": "Chinese"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 156,
+       "looking_for": "Chinese"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "265 matching dishes",
+       "duration_ms": 250,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 1,
+      "tool_calls": 3,
+      "input_tokens": 3073,
+      "output_tokens": 674,
+      "latency_ms": 4828
+     }
+    },
+    {
+     "user": "[tapped add]",
+     "texts": [
+      "Added 1 × Sprouts Chaat (Large). Your cart is now ₹338."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [
+      {
+       "label": "Review order",
+       "action": {
+        "type": "review"
+       }
+      },
+      {
+       "label": "Add more",
+       "action": {
+        "type": "more"
+       }
+      }
+     ],
+     "previews": [],
+     "carts": [
+      {
+       "restaurant_id": "R030",
+       "restaurant_name": "Green Express 30",
+       "is_open": true,
+       "items": [
+        {
+         "dish_id": "D0744",
+         "name": "Sprouts Chaat (Large)",
+         "veg_type": "veg",
+         "unit_price": 338,
+         "quantity": 1,
+         "line_total": 338,
+         "problem": null
+        }
+       ],
+       "total": 338,
+       "eta_minutes": 30,
+       "max_total": 2000,
+       "allergen_warnings": []
+      }
+     ],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "add_to_cart",
+       "summary": "1 in the cart, ₹338",
+       "duration_ms": 156,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D0744": 1
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 453
+     }
+    },
+    {
+     "user": "[tapped review]",
+     "texts": [],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [
+      {
+       "restaurant_id": "R030",
+       "restaurant_name": "Green Express 30",
+       "items": [
+        {
+         "dish_id": "D0744",
+         "name": "Sprouts Chaat (Large)",
+         "veg_type": "veg",
+         "unit_price": 338,
+         "quantity": 1,
+         "line_total": 338,
+         "problem": null
+        }
+       ],
+       "total": 338,
+       "eta_minutes": 30,
+       "delivery_address": "Chennai city centre (default)",
+       "max_total": 2000,
+       "expires_at": "2026-12-27T17:38:45.354490Z",
+       "second_confirmation_reasons": [],
+       "allergen_warnings": [],
+       "text": "Your order from Green Express 30:\n- 1 x Sprouts Chaat (Large): ₹338\nTotal: ₹338\nDelivery to Chennai city centre (default) in about 30 minutes\nShall I place this order? Reply yes or no."
+      }
+     ],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "preview_order",
+       "summary": "Ready to confirm, ₹338",
+       "duration_ms": 125,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {
+      "D0744": 1
+     },
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 422
+     }
+    },
+    {
+     "user": "yes",
+     "texts": [
+      "Done! Your order from Green Express 30 is placed. The total is ₹338, and it should arrive in about 30 minutes."
+     ],
+     "questions": [],
+     "options": [],
+     "choices": [],
+     "previews": [],
+     "carts": [
+      {
+       "items": [],
+       "total": 0
+      }
+     ],
+     "orders": [
+      {
+       "id": "54babe6a-963f-41c5-b33b-b61c523f37b5",
+       "restaurant_id": "R030",
+       "restaurant_name": "Green Express 30",
+       "status": "PLACED",
+       "items": [
+        {
+         "dish_id": "D0744",
+         "name": "Sprouts Chaat (Large)",
+         "veg_type": "veg",
+         "unit_price": 338,
+         "quantity": 1,
+         "line_total": 338,
+         "problem": null
+        }
+       ],
+       "total": 338,
+       "delivery_address": "Chennai city centre (default)",
+       "eta_minutes": 30,
+       "placed_at": "2026-12-27T17:28:45.692492Z",
+       "events": [
+        {
+         "status": "PLACED",
+         "created_at": "2026-12-27T17:28:45.692492Z"
+        }
+       ]
+      }
+     ],
+     "tools": [
+      {
+       "tool": "place_order",
+       "summary": "Order placed",
+       "duration_ms": 172,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 1,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 0,
+      "tool_calls": 1,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "latency_ms": 312
+     }
+    }
+   ]
+  },
+  {
+   "intent": 34,
+   "turns": [
+    {
+     "user": "a dessert under 150",
+     "texts": [],
+     "questions": [
+      {
+       "text": "Looks like no place has desserts right now in Hyderabad! Would you like something South Indian or healthy instead under 150?"
+      }
+     ],
+     "options": [],
+     "choices": [],
+     "previews": [],
+     "carts": [],
+     "orders": [],
+     "tools": [
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 187,
+       "looking_for": "Desserts"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 157,
+       "looking_for": "Desserts"
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 140,
+       "looking_for": null
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 172,
+       "looking_for": null
+      },
+      {
+       "tool": "search_restaurants",
+       "summary": "0 matching dishes",
+       "duration_ms": 157,
+       "looking_for": null
+      }
+     ],
+     "error": null,
+     "orders_in_db": 0,
+     "cart_in_db": {},
+     "usage": {
+      "model_calls": 3,
+      "tool_calls": 5,
+      "input_tokens": 10077,
+      "output_tokens": 560,
+      "latency_ms": 9205
+     }
+    }
+   ]
+  }
+ ]
+}

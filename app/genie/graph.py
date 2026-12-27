@@ -38,7 +38,7 @@ from pydantic import ValidationError
 from app.db import transaction
 from app.errors import CommerceError
 from app.genie.mcp_client import ToolFailed, call_tool
-from app.genie.options import find_options, whole_number
+from app.genie.options import FILTERS, INSTEAD, find_options, whole_number
 from app.genie.prompt import SYSTEM_PROMPT
 from app.genie.rules import (
     allowed_max_total,
@@ -49,6 +49,7 @@ from app.genie.rules import (
     is_clear_no,
     is_clear_yes,
     is_vague,
+    language_of,
     needs_cart,
     stated_limit,
 )
@@ -195,6 +196,11 @@ NOT_CHOSEN = (
 )
 ONE_QUESTION = "NOT_ALLOWED: You already asked a question in this turn."
 PREVIEW_OUTDATED = " This happened after the preview, so the preview was not shown. Call preview_order again."
+INSTEAD_INTRO = {
+    "English": "I could not find that, but these are real dishes you can have.",
+    "Hinglish": "Wo toh nahi mila, par ye dishes mil sakti hain.",
+    "Hindi": "वह नहीं मिला, पर ये डिश मिल सकती हैं।",
+}
 GIVE_UP = (
     "Sorry, I could not work that out. Could you say it another way, for example with the name of a "
     "dish? Your cart is safe."
@@ -225,6 +231,7 @@ class State(TypedDict, total=False):
     wishes: dict  # what the user asked for in this chat, until they change it
     handed_over: bool  # the user lets Genie choose
     model_steps: int
+    not_found: list[dict]  # searches of this turn without any dish
     added: bool  # this turn put something in the cart
     offer_new_cart: bool  # the last turn offered to replace the cart
     asked: bool  # this turn only asked the user something
@@ -353,6 +360,7 @@ async def load_context(state: State, runtime: Runtime[Context]) -> State:
         "handed_over": hands_over(text) or (asked and state.get("handed_over", False)),
         "model_steps": 0,
         "added": False,
+        "not_found": [],
         "previous_asked": asked,
         "asked": False,
     }
@@ -424,18 +432,34 @@ async def more_from_the_same_place(state: State, runtime: Runtime[Context]) -> t
         return say(runtime, "Your cart is empty. What are you in the mood for?"), {}
     section = {"label": cart["restaurant_name"], "restaurant_id": cart["restaurant_id"]}
     try:
-        return await present(state, runtime, "Here is what else they make.", [section], more=True)
+        return await present(state, runtime, "Here is what else they make.", [section], more=True, instead=False)
     except ToolFailed:
         return say(runtime, f"{cart['restaurant_name']} has nothing else that fits.", REVIEW), {}
 
 
+def latest_text(state: State) -> str:
+    return [message.text for message in state["messages"] if isinstance(message, HumanMessage)][-1]
+
+
+async def show_instead(state: State, runtime: Runtime[Context]) -> tuple[AIMessage | None, dict]:
+    """Cards for a turn that would end in words only, although its searches missed what the user wanted."""
+    if not state["not_found"] or state["added"]:
+        return None, {}
+    try:
+        return await present(state, runtime, "Here is what I found.", state["not_found"], more=False)
+    except ToolFailed:
+        return None, {}
+
+
 async def present(
-    state: State, runtime: Runtime[Context], intro: str, sections: list[dict], more: bool
+    state: State, runtime: Runtime[Context], intro: str, sections: list[dict], more: bool, instead: bool = True
 ) -> tuple[AIMessage, dict]:
     """Search, show the cards, and return the message and what changed in the state."""
     said = " ".join(m.text for m in state["messages"] if isinstance(m, HumanMessage))
     call = timed_call(runtime)
-    sections = await find_options(call, sections, state["wishes"], state["shown"], more, said)
+    sections = await find_options(call, sections, state["wishes"], state["shown"], more, said, instead)
+    if sections[-1]["label"] == INSTEAD:  # the model wrote its intro before it knew
+        intro = INSTEAD_INTRO.get(language_of(latest_text(state)), INSTEAD_INTRO["English"])
     options = {"intro": intro, "sections": sections}
     emit(runtime, "options", **options)
     cards = [card for section in sections for card in section["dishes"]]
@@ -489,7 +513,8 @@ def situation(state: State) -> str:
     shown, latest = state["shown"], state["latest"]
     earlier = [dish for id, dish in shown.items() if id not in latest][-EARLIER_DISHES:]
     cheapest = min(shown.values(), key=lambda dish: dish["price"], default=None)
-    latest_message = [m.text for m in state["messages"] if isinstance(m, HumanMessage)][-1]
+    latest_message = latest_text(state)
+    language = language_of(latest_message) or "the language of the user's latest message"
     order = state["order"] and {
         key: state["order"][key] for key in ("id", "restaurant_name", "status", "total", "placed_at", "eta_minutes")
     } | {"items": [f"{item['quantity']} x {item['name']}" for item in state["order"]["items"]]}
@@ -503,7 +528,8 @@ def situation(state: State) -> str:
         *([f"Cheapest of all these: {dish_line(cheapest)}"] if earlier else []),
         f"Cart: {as_json(state['cart']) if state['cart']['items'] else 'empty'}",
         f"Latest order: {as_json(order) if order else 'none'}",
-        f"Reply in the language of the user's latest message: {json.dumps(latest_message[:200], ensure_ascii=False)}",
+        f"The user's latest message: {json.dumps(latest_message[:200], ensure_ascii=False)}",
+        f"Write every reply, question and intro in {language}, whatever was used earlier.",
     ]
     return "\n".join(parts)
 
@@ -600,7 +626,12 @@ async def model(state: State, runtime: Runtime[Context]) -> State:
         emit(runtime, "choices", choices=[REVIEW, ADD_MORE])
         answer.additional_kwargs["choices"] = [REVIEW, ADD_MORE]
     asked = not answer.tool_calls and ends_in_question(text)
-    return {"messages": [answer], "model_steps": steps, "asked": asked}
+    update = {"messages": [answer], "model_steps": steps, "asked": asked}
+    if not answer.tool_calls:
+        cards, found = await show_instead(state, runtime)
+        if cards:
+            update |= found | {"messages": [answer, cards]}
+    return update
 
 
 def after_model(state: State) -> Literal["tools", "__end__"]:
@@ -789,6 +820,11 @@ async def tools(state: State, runtime: Runtime[Context]) -> State:
                 running = run_tool(state, runtime, name, arguments, change_failed)
                 result = await timed(runtime, name, running, looking_for(name, arguments))
                 content = as_json(result)
+                if name == "search_restaurants" and not result["matching_dishes"]:
+                    wanted = {key: arguments[key] for key in ("query", "cuisine", *FILTERS) if arguments.get(key)}
+                    if wanted.get("query") or wanted.get("cuisine"):
+                        label = wanted.get("query") or wanted["cuisine"]
+                        state["not_found"] = [*state["not_found"], wanted | {"label": label}]
                 if name in ("add_to_cart", "view_cart"):
                     state["cart"] = result
                     emit(runtime, "cart", **result)
@@ -817,6 +853,9 @@ async def tools(state: State, runtime: Runtime[Context]) -> State:
         answers.append(ToolMessage(content, tool_call_id=call["id"], name=name, status=status))
 
     asked = question is not None and preview is None  # a preview already waits for an answer
+    if asked and not options:
+        options, found = await show_instead(state, runtime)
+        state |= found
     if preview:
         if reason:
             emit(runtime, "text", text=reason)
@@ -832,7 +871,7 @@ async def tools(state: State, runtime: Runtime[Context]) -> State:
             answers.append(AIMessage(question))
     elif state["model_steps"] >= MAX_MODEL_STEPS:
         answers.append(say(runtime, GIVE_UP))
-    kept = ("cart", "profile", "order", "shown", "latest", "wishes", "added")
+    kept = ("cart", "profile", "order", "shown", "latest", "wishes", "added", "not_found")
     return {key: state[key] for key in kept} | {
         "messages": answers,
         "preview": preview,

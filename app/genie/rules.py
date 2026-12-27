@@ -181,3 +181,20 @@ def allowed_max_total(requested: object, message: str, cart_limit: int | None) -
     if isinstance(requested, int) and requested <= limit:
         return requested
     return limit
+
+
+HINGLISH = frozenset(
+    "kuch kuchh khana khane hai hain mein ke ka ki ko se kam andar chahiye mujhe muje nahi nahin aur kya bhi "
+    "karo kar kardo dikhao batao wala wali accha acha bhai yaar haan ji mera meri mere abhi jaldi sabse sasta "
+    "teekha meetha bhook bhookh lagi raha rahi ho hoon hu koi thoda zyada bahut manga mangwa dedo".split()
+)
+
+
+def language_of(text: str) -> str | None:
+    """The language of a message: English, Hinglish or Hindi. None for another script."""
+    letters = [char for char in text if char.isalpha()]
+    if any("\u0900" <= char <= "\u097f" for char in letters):
+        return "Hindi"
+    if any(ord(char) > 0x24F for char in letters):
+        return None
+    return "Hinglish" if set(re.findall(r"[a-z]+", text.lower())) & HINGLISH else "English"

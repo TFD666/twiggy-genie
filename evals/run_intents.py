@@ -35,7 +35,7 @@ from tests.live_server import live_server
 
 RESULTS = Path(__file__).parent / "results"
 MAX_TURNS = 5
-BUDGET = 254  # real model calls, over all runs together: 134 before the new chat, 120 after
+BUDGET = 229  # real model calls, over all runs together: 134 before, 65 after, 30 for the recheck
 CALLS_A_MINUTE = 9
 TRIES = len(graph.RETRY_DELAYS) + 1  # one answer can take this many calls
 
@@ -311,7 +311,9 @@ def run_all(folder: Path, base_url: str, intents: list[dict]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the 40 intents through Genie with the real model.")
     parser.add_argument("name", help="the folder in evals/results, such as run-1")
-    name = parser.parse_args().name
+    parser.add_argument("--only", type=int, nargs="+", metavar="ID", help="run only these intents")
+    options = parser.parse_args()
+    name = options.name
     sys.stdout.reconfigure(encoding="utf-8")
     if make_url(settings.database_url).host not in ("localhost", "127.0.0.1"):
         sys.exit("DATABASE_URL is not a local database.")
@@ -319,7 +321,7 @@ def main() -> int:
         sys.exit("GEMINI_API_KEY is not set.")
     confirm_impossible()
     with live_server() as base_url:
-        stopped = run_all(RESULTS / name, base_url, INTENTS)
+        stopped = run_all(RESULTS / name, base_url, [i for i in INTENTS if not options.only or i["id"] in options.only])
     if stopped:
         print(f"Stopped: {stopped}. Run the same command again to go on.")
         return 1

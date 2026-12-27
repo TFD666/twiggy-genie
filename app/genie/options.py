@@ -11,6 +11,7 @@ from app.genie.mcp_client import ToolFailed
 
 MAX_SECTIONS = 4
 CARDS_PER_SECTION = 6
+INSTEAD = "What you can have instead"
 FILTERS = ("min_spice", "max_spice", "max_eta_minutes", "min_rating", "max_price", "veg_only")
 SORTS: dict[str, Callable[[dict], tuple]] = {
     "best": lambda card: (-card["rating"], card["price"]),
@@ -152,10 +153,34 @@ def _choose(cards: list[dict], shown: dict[str, dict], more: bool, named: bool) 
     return picked[:CARDS_PER_SECTION]
 
 
+def _is_avoided(card: dict, avoid: list[set[str]]) -> bool:
+    return any(bad and bad <= words(card["name"]) | words(card["cuisine"]) for bad in avoid)
+
+
+async def _alternatives(call: Call, wishes: dict, avoid: list[set[str]], quantity: int) -> list[dict]:
+    """Other dishes this user can have. A wish for spice or speed may go, a limit or a diet never."""
+    limits = {key: wishes[key] for key in ("max_total", "max_price", "veg_only") if wishes.get(key)}
+    for kept in (wishes, limits):
+        found = await call("search_restaurants", _filters({}, kept, quantity) | {"limit": 20})
+        cards = [_card(dish, place) for place in found["restaurants"] for dish in place["dishes"]]
+        cards = [card for card in cards if not _is_avoided(card, avoid)]
+        if cards:
+            return sorted(cards, key=lambda card: (card["cuisine"] == "Desserts", *SORTS["best"](card)))
+    return []
+
+
 async def find_options(
-    call: Call, sections: list[dict], wishes: dict, shown: dict[str, dict], more: bool, said: str
+    call: Call,
+    sections: list[dict],
+    wishes: dict,
+    shown: dict[str, dict],
+    more: bool,
+    said: str,
+    instead: bool = True,
 ) -> list[dict]:
-    """Search for every section. Raises NOTHING_FOUND when no section has a dish.
+    """Search for every section. When none has a dish, a last section shows what the user can have instead.
+
+    Raises NOTHING_FOUND when there is nothing at all, or when `instead` is off.
 
     `said` is what the user wrote so far. A dish is named only when its words are in there.
     """
@@ -164,7 +189,7 @@ async def find_options(
     for section in map(without_moods, sections[:MAX_SECTIONS]):
         quantity = whole_number(section.get("quantity"), 1, 50)
         cards, problem = await _find(call, section, _filters(section, wishes, quantity))
-        cards = [c for c in cards if not any(bad and bad <= words(c["name"]) | words(c["cuisine"]) for bad in avoid)]
+        cards = [card for card in cards if not _is_avoided(card, avoid)]
         found.append((section, quantity, cards, problem))
 
     # A cart holds one restaurant, so places that can serve more of the sections come first.
@@ -195,10 +220,14 @@ async def find_options(
         label = " ".join(str(section.get("label") or section.get("query") or "Options").split())[:60]
         result.append({"label": label, "dishes": dishes, "note": None if dishes else problem})
     if not number:
-        problems = " ".join(dict.fromkeys(section["note"] for section in result))
-        fitting = await call("search_restaurants", _filters({}, wishes, 1) | {"limit": 20})
-        names = [d["name"] for place in fitting["restaurants"] for d in place["dishes"]]
-        names = list(dict.fromkeys(base_name(n) for n in names if not any(bad and bad <= words(n) for bad in avoid)))
-        hint = f"Dishes that do fit: {', '.join(names[:10])}." if names else "No dish at all fits the wishes."
-        raise ToolFailed(f"NOTHING_FOUND: {problems} {hint}")
+        quantity = max(quantity for _, quantity, _, _ in found)
+        others = await _alternatives(call, wishes, avoid, quantity) if instead else []
+        dishes = [
+            card | {"number": number, "quantity": quantity, "has_all": False}
+            for number, card in enumerate(_choose(others, shown, more, named=False), 1)
+        ]
+        if not dishes:
+            problems = " ".join(dict.fromkeys(section["note"] for section in result))
+            raise ToolFailed(f"NOTHING_FOUND: {problems} No other dish fits either.")
+        result.append({"label": INSTEAD, "dishes": dishes, "note": None})
     return result

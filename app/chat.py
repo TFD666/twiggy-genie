@@ -3,12 +3,13 @@
 import asyncio
 import logging
 import time
-from datetime import datetime
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import asdict
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Annotated, Any, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Path, Request
 from langchain_core.messages import AIMessage, HumanMessage
@@ -52,18 +53,25 @@ def has_key() -> bool:
 
 
 @lru_cache
-def create_model() -> Any:
+def create_model(name: str | None = None) -> Any:
+    """The client for a Gemini model, by default the main one."""
     from langchain_google_genai import ChatGoogleGenerativeAI
 
     # Genie retries by itself, so the library must not.
     return ChatGoogleGenerativeAI(
-        model=settings.gemini_model,
+        model=name or settings.gemini_model,
         api_key=settings.gemini_api_key,
         vertexai=False,
         thinking_level="low",  # one step above the lowest: better replies, and not slower
         max_retries=1,
         require_finish_signal=True,  # a reply that was cut off is an error, not an answer
     )
+
+
+def next_quota_reset(now: datetime) -> datetime:
+    """Google resets the daily quotas at midnight Pacific time."""
+    tomorrow = now.astimezone(ZoneInfo("America/Los_Angeles")) + timedelta(days=1)
+    return tomorrow.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
 
 
 async def use_our_schema(connection: AsyncConnection) -> None:
@@ -89,6 +97,7 @@ class Genie:
         self._graph = None
         self._setup = asyncio.Lock()
         self._running: dict[str, asyncio.Task] = {}
+        self.main_model_returns = datetime.min.replace(tzinfo=UTC)  # until then, the backup answers
 
     async def graph(self):
         """The graph. Creates the checkpoint tables on first use, so the app starts without them."""
@@ -99,6 +108,24 @@ class Genie:
                 await saver.setup()
                 self._graph = build_graph(saver)
         return self._graph
+
+    def _choose_model(self) -> tuple[Any, Callable[[], Any | None]]:
+        """The model for a whole turn, and what to do when its daily quota is used up."""
+        backup = settings.gemini_fallback_model
+        if backup and datetime.now(UTC) < self.main_model_returns:
+            return create_model(backup), lambda: None
+
+        def use_backup() -> Any | None:
+            if not backup or backup == settings.gemini_model:
+                return None
+            self.main_model_returns = next_quota_reset(datetime.now(UTC))
+            logger.warning(
+                "The daily quota of %s is used up. Using %s until %s.",
+                settings.gemini_model, backup, self.main_model_returns.isoformat(),
+            )
+            return create_model(backup)
+
+        return create_model(), use_backup
 
     async def close(self) -> None:
         for task in self._running.values():
@@ -125,9 +152,9 @@ class Genie:
             graph = await self.graph()
             config = {"configurable": {"thread_id": thread_id}}
             async with mcp_client.connect(token) as mcp:
-                context = Context(
-                    user_id, mcp, await mcp_client.list_tools(mcp), create_model(), usage
-                )
+                model, use_backup = self._choose_model()
+                tools = await mcp_client.list_tools(mcp)
+                context = Context(user_id, mcp, tools, model, usage, use_backup)
                 waiting = (await graph.aget_state(config)).interrupts
                 tapped = isinstance(answer, dict)
                 new = {"user_text": "" if tapped else answer, "action": answer if tapped else None}
@@ -141,7 +168,7 @@ class Genie:
                 error = error.exceptions[0]
             code, text = "INTERNAL_ERROR", "Something went wrong. Please send your message again."
             if isinstance(error, ModelBusy):
-                code, text = "MODEL_BUSY", "Genie is very busy right now. Please try again in a minute."
+                code, text = "MODEL_BUSY", str(error)
             logger.error("A chat turn failed", exc_info=error)
             events.put_nowait({"event": "error", "data": {"code": code, "message": text}})
         finally:

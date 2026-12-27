@@ -35,7 +35,7 @@ from tests.live_server import live_server
 
 RESULTS = Path(__file__).parent / "results"
 MAX_TURNS = 5
-BUDGET = 330  # real model calls, over all runs together
+BUDGET = 254  # real model calls, over all runs together: 134 before the new chat, 120 after
 CALLS_A_MINUTE = 9
 TRIES = len(graph.RETRY_DELAYS) + 1  # one answer can take this many calls
 

@@ -11,12 +11,14 @@ import asyncio
 import json
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Literal, TypedDict
 from uuid import UUID
 
 import httpx2  # what Google's client uses, and the only way to recognise its broken connections
+from langchain_core.exceptions import ModelRateLimitError
 from langchain_core.messages import (
     AIMessage,
     AnyMessage,
@@ -246,10 +248,22 @@ class Context:
     mcp_tools: list[dict]
     model: Any = field(repr=False)
     usage: Usage = field(default_factory=Usage)
+    # Called when the model's daily quota is used up. Returns the backup model, or None without one.
+    use_backup: Callable[[], Any | None] = field(default=lambda: None, repr=False)
 
 
 class ModelBusy(Exception):
-    """The model stayed unavailable after every retry."""
+    """Gemini cannot answer now. The text is for the user."""
+
+
+OVERLOADED = "Genie is very busy right now. Please try again in a minute."
+CUT_OFF = "Genie had to stop halfway. Please check your cart, and send your message again."
+USED_UP = "Genie has answered all it can for today. Please come back tomorrow."
+
+
+def is_daily_quota(error: Exception) -> bool:
+    """Google's quota ids say which limit was hit, such as GenerateRequestsPerDayPerProjectPerModel."""
+    return isinstance(error, ModelRateLimitError) and "perday" in str(error).lower()
 
 
 def emit(runtime: Runtime[Context], event: str, **data: Any) -> None:
@@ -547,11 +561,19 @@ async def ask_model(runtime: Runtime[Context], state: State) -> AIMessage:
                 answer = await stream_answer(runtime, model, state)
             break
         except Exception as error:
+            if is_daily_quota(error):  # trying again is no use before tomorrow
+                backup = runtime.context.use_backup()
+                if backup is None:
+                    raise ModelBusy(USED_UP) from error
+                if state["model_steps"]:  # one turn never mixes two models
+                    raise ModelBusy(CUT_OFF) from error
+                runtime.context.model, runtime.context.use_backup = backup, lambda: None
+                return await ask_model(runtime, state)
             broken = isinstance(error, (TimeoutError, httpx2.TransportError))
             if not (broken or getattr(error, "is_retryable", False)):
                 raise
             if delay is None:
-                raise ModelBusy from error
+                raise ModelBusy(OVERLOADED) from error
             await asyncio.sleep(delay)
     tokens = answer.usage_metadata or {}
     usage.input_tokens += tokens.get("input_tokens", 0)

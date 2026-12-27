@@ -9,6 +9,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from uuid import uuid4
@@ -881,21 +882,32 @@ def test_working_notes_are_not_kept_on_screen(new_chat, model):
 class FakeGemini(BaseHTTPRequestHandler):
     """Speaks Gemini's streaming HTTP format, to test the real client without calling Google.
 
-    A reply is an error code, or a list of steps: the parts of one chunk, a threading.Event to wait
+    A reply is an error code, the id of a quota that is used up, or a list of steps: the parts of one chunk, a threading.Event to wait
     for, "DROP" to break the connection or "END" to finish without a finish reason.
     """
 
     protocol_version = "HTTP/1.1"
     replies: list = []
     requests: list = []
+    models: list = []  # which model each request was for
 
     def do_POST(self):
+        self.models.append(self.path.split("/models/")[1].split(":")[0])
         self.requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
         assert ":streamGenerateContent" in self.path
         reply = self.replies.pop(0)
         if isinstance(reply, int):
             error = {"code": reply, "message": "quota", "status": "RESOURCE_EXHAUSTED"}
             return self.answer(reply, json.dumps({"error": error}).encode())
+        if isinstance(reply, str):  # as Google really answers
+            violation = {"quotaMetric": "generate_content_free_tier_requests", "quotaId": reply, "quotaValue": "500"}
+            details = [
+                {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [violation]},
+                {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "34s"},
+            ]
+            message = "You exceeded your current quota, please check your plan and billing details."
+            error = {"code": 429, "message": message, "status": "RESOURCE_EXHAUSTED", "details": details}
+            return self.answer(429, json.dumps({"error": error}).encode())
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Transfer-Encoding", "chunked")
@@ -936,10 +948,13 @@ def google(model, monkeypatch):
     google = ThreadingHTTPServer(("127.0.0.1", 0), FakeGemini)
     threading.Thread(target=google.serve_forever, daemon=True).start()
     monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{google.server_port}")
-    real = create_real_model()
-    monkeypatch.setattr(chat, "create_model", lambda: real)
-    FakeGemini.requests = []
+    real = lru_cache(create_real_model)
+    monkeypatch.setattr(chat, "create_model", real)
+    FakeGemini.requests, FakeGemini.models = [], []
+    genie = main.app.state.genie
+    genie.main_model_returns = datetime.min.replace(tzinfo=UTC)
     yield FakeGemini
+    genie.main_model_returns = datetime.min.replace(tzinfo=UTC)
     google.shutdown()
 
 
@@ -1012,6 +1027,66 @@ def test_gemini_errors_and_broken_streams_are_retried(new_chat, google):
     assert streamed(one, "hi") == [*cut_off, *reply]
     google.replies = [429] * 3
     assert one.send("hi")["error"][0]["code"] == "MODEL_BUSY" and google.replies == []
+
+
+MAIN, BACKUP = "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"
+A_DAY = "GenerateRequestsPerDayPerProjectPerModel-FreeTier"
+A_MINUTE = "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"
+
+
+def test_backup_model_continues_the_conversation(server, new_chat, google, caplog):
+    add = signed("add_to_cart", {"dish_id": DOSA, "quantity": 1, "mode": "set"}, 1)
+    more = signed("add_to_cart", {"dish_id": DOSA, "quantity": 2, "mode": "set"}, 2)
+    google.replies = [[[add]], [[{"text": "Added."}]], A_DAY, [[more]], [[{"text": "Two now."}]]]
+    one = new_chat()
+    one.send("a dosa")
+    events = one.send("make it two")
+    assert google.models == [MAIN, MAIN, MAIN, BACKUP, BACKUP]  # not tried again, and the whole turn moved
+    assert events["text"] == [{"text": "Two now."}] and "error" not in events and one.cart() == {DOSA: 2}
+    # The backup gets the same history, with the tool calls and signatures of the main model.
+    refused, continued = google.requests[2:4]
+    assert continued["contents"] == refused["contents"]
+    assert signed_calls(continued["contents"][1]) == signed_calls({"parts": [add]})
+    assert signed_calls(google.requests[4]["contents"][-2]) == signed_calls({"parts": [more]})
+    assert f"The daily quota of {MAIN} is used up. Using {BACKUP} until " in caplog.text
+    assert "not-a-real-key" not in caplog.text + one.output
+
+    google.models.clear()
+    google.replies = [[[{"text": "Hello."}]]] * 2
+    one.send("hi")  # stays on the backup
+    main.app.state.genie.main_model_returns = datetime.now(UTC)  # the quota is back
+    one.send("hi")
+    assert google.models == [BACKUP, MAIN]
+
+
+def test_a_turn_never_mixes_two_models(new_chat, google):
+    add = signed("add_to_cart", {"dish_id": DOSA, "quantity": 1, "mode": "set"}, 1)
+    google.replies = [[[add]], A_DAY, [[{"text": "It is in your cart."}]]]
+    one = new_chat()
+    assert one.send("a dosa")["error"] == [{"code": "MODEL_BUSY", "message": graph.CUT_OFF}]
+    assert google.models == [MAIN, MAIN] and one.cart() == {DOSA: 1}
+    assert one.send("what is in my cart?")["text"] == [{"text": "It is in your cart."}]
+    assert google.models[2:] == [BACKUP]
+
+
+def test_only_a_daily_quota_switches_the_model(new_chat, google):
+    google.replies = [A_MINUTE, 429, [[{"text": "Hello."}]]]
+    assert "error" not in new_chat().send("hi") and google.models == [MAIN] * 3
+
+
+@pytest.mark.parametrize("backup", [BACKUP, MAIN, ""])
+def test_when_no_model_is_left(new_chat, google, monkeypatch, backup):
+    monkeypatch.setattr(settings, "gemini_fallback_model", backup)
+    google.replies = [A_DAY] * 2
+    assert new_chat().send("hi")["error"] == [{"code": "MODEL_BUSY", "message": graph.USED_UP}]
+    assert google.models == ([MAIN, BACKUP] if backup == BACKUP else [MAIN])
+
+
+def test_daily_quotas_return_at_midnight_in_california():
+    reset = chat.next_quota_reset
+    assert reset(datetime(2026, 12, 27, 7, 59, tzinfo=UTC)) == datetime(2026, 12, 27, 8, tzinfo=UTC)
+    assert reset(datetime(2026, 12, 27, 8, 0, tzinfo=UTC)) == datetime(2026, 12, 28, 8, tzinfo=UTC)
+    assert reset(datetime(2026, 7, 1, 12, tzinfo=UTC)) == datetime(2026, 7, 2, 7, tzinfo=UTC)  # summer time
 
 
 def test_gemini_that_cannot_be_reached(new_chat, model, monkeypatch):

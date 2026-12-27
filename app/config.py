@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     mcp_url: str | None = None  # where Genie finds our MCP server, by default this server
     gemini_api_key: SecretStr | None = None  # without it, only the chat is unavailable
     gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_model: str = "gemini-3.1-flash-lite"  # when the daily quota is used up. Empty for none
 
     @field_validator("database_url", "test_database_url")
     @classmethod

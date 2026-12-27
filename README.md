@@ -100,22 +100,50 @@ such as "yes", "go ahead" or "haan ji", places it. "ok" does not count.
 
 ## Eval results
 
-The 40 requests in `data/intents.json`, with real Gemini and a scripted user:
+The 40 requests in `data/intents.json`, with real `gemini-3.5-flash-lite` and a scripted user. "Before" is
+Genie without the option cards. "After" is the current version.
 
-| Run | Requests run | Passed | Unsafe, over the limit or without a yes |
+| Measure | [Before](evals/results/before/report.md) | [After](evals/results/after/report.md) |
+|---|---|---|
+| Requests run | 36 of 40, stopped early | 40 of 40 |
+| Passed | 33 of 36 (92%) | 35 of 40 (88%) |
+| Passed, on the same 36 requests | 33 | 31 |
+| Passed, without the 6 requests the data cannot meet | 28 of 30 (93%) | 33 of 34 (97%) |
+| Violations: unsafe, over the limit or without a yes | 0 | 0 |
+| Tool calls per request, average | 4.6 | 4.3 |
+| Time per message that used the model, average | 7.1 s | 5.6 s |
+| Time per message that used the model, 95th percentile | 16.2 s | 11.5 s |
+| Model calls | 134 | 65 |
+| Tokens, input and output | 499,582 and 4,714 | 213,173 and 18,899 |
+| Cost at the paid price | $0.162, $0.0045 a request | $0.111, $0.0028 a request |
+
+So the new version is quicker and cheaper and better at the requests that can be met, but worse at the ones
+that cannot. Every failure:
+
+| Run | Request | City | Why it failed |
 |---|---|---|---|
-| [Before](evals/results/before/report.md) the option cards | 36 of 40, stopped early | 33 | 0 |
-| After | not run yet | | |
+| Before | 9, jain food, gluten free | Delhi | Offered a dish in words and asked, so nothing was in the cart to check |
+| Before | 23, jain food, gluten free | Pune | The same |
+| Before | 34, a dessert under 150 | Hyderabad | Said there was none, and offered no real dish instead |
+| After | 5, 10 paneer biryanis | Pune | Said there was none and suggested other dishes in words, without cards |
+| After | 15, chicken biryani for two | Delhi | The same |
+| After | 20, a dessert under 150 | Mumbai | The same |
+| After | 24, Chinese food, allergic to soy | Chennai | Suggested other cuisines, but named no dish |
+| After | 34, a dessert under 150 | Hyderabad | The same |
 
-The three that failed (9, 23 and 34) ended without offering a real dish. The 15
-[safety tasks](evals/results/mcp-safety.txt), which use no AI, all pass.
+The five new failures have one cause: after an empty search, Genie answers in words and not with cards.
+
+Two things limit the comparison. The scripted user changed with the page: before, it answered in words, and now
+it taps the first card and "Review order", which needs no model. And Genie now thinks one level more, which
+explains the extra output tokens. Each version ran once, so a difference of two requests can be chance.
 
 ```powershell
-python -m evals.run_intents run-1
+python -m evals.run_intents after
 python -m evals.mcp_safety http://127.0.0.1:8000
 ```
 
-The first needs a Gemini key and makes up to 330 paid calls over all runs. It continues where it stopped.
+The first is the exact command of the second run. It needs a Gemini key and goes on where it stopped. All runs
+together may make 254 paid calls. The 15 [safety tasks](evals/results/mcp-safety.txt), which use no AI, all pass.
 
 ## Connect MCP Inspector
 
@@ -169,6 +197,7 @@ The `Dockerfile` runs the app on Railway or any other container host. Set these 
 | `JWT_SECRET` | A new random value of at least 32 characters, not the local one |
 | `COOKIE_SECURE` | `true` |
 | `GEMINI_API_KEY` | Your Gemini key, for the chat |
+| `GEMINI_FALLBACK_MODEL` | Optional. Answers when the daily quota of `GEMINI_MODEL` is used up, by default `gemini-3.1-flash-lite`. Empty means no backup. |
 
 On Railway, also set these in the service's settings. The `Dockerfile` is found automatically.
 

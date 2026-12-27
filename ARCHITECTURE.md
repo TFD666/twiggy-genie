@@ -137,6 +137,7 @@ Each layer works without the one before it.
 | Genie shows cards before it adds anything | The user decides, and a tap costs no model call | One more step than guessing right |
 | Vague messages and "surprise me" are found by word lists | Same answer every time, and easy to test | Unusual wording and other languages are left to the model |
 | A small, cheap model, `gemini-3.5-flash-lite` | Low cost and quick replies | It makes more mistakes, so the rules must be in code |
+| A backup model answers when the daily quota is used up | The chat keeps working until the quota resets, at midnight Pacific time | Its replies were tested much less. If the quota ends in the middle of a turn, the user must send that message again |
 | Limits, simulator and running chats live in one process | No extra service to run | Only one instance may run |
 | Changing diet, allergies or city on the form starts a new chat | No old card can mislead | The user has to say again what they wanted |
 | Conversations are kept in PostgreSQL | A reload loses nothing, and past chats can be opened | They are never deleted automatically |
@@ -150,7 +151,32 @@ Each layer works without the one before it.
   are judged by events and the database. Diet, allergens and prices are checked against `data/*.json` and
   not through `app/policy.py`, so the evals cannot share a bug with the code.
 
-The results are in the [README](README.md#eval-results).
+Results with real `gemini-3.5-flash-lite`, before and after Genie showed option cards:
+
+| Measure | Before | After |
+|---|---|---|
+| Requests run | 36 of 40 | 40 of 40 |
+| Passed | 33 (92%) | 35 (88%) |
+| Passed, on the same 36 requests | 33 | 31 |
+| Violations | 0 | 0 |
+| Tool calls per request, average | 4.6 | 4.3 |
+| Time per message that used the model, average and 95th percentile | 7.1 s and 16.2 s | 5.6 s and 11.5 s |
+| Tokens, input and output | 499,582 and 4,714 | 213,173 and 18,899 |
+| Cost at the paid price | $0.162 | $0.111 |
+
+Failed before:
+
+- 9 and 23, "jain food, gluten free": Genie offered a dish in words and asked, so the cart stayed empty.
+- 34, "a dessert under 150": it said there was none, and offered no real dish instead.
+
+Failed after:
+
+- 5 "10 paneer biryanis", 15 "chicken biryani for two" and 20 "a dessert under 150": Genie said that the city
+  has none, and suggested other dishes only in words.
+- 24 "Chinese food, allergic to soy" and 34 "a dessert under 150": it suggested other cuisines, but no dish.
+
+All five came after an empty search, which Genie answered in words and not with cards. The run was made with
+`python -m evals.run_intents after`. The [README](README.md#eval-results) says what limits the comparison.
 
 ## Known limits
 

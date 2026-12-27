@@ -405,3 +405,34 @@ GENIE: Done! You now have two Chicken Kathi Rolls in your cart for a total of �
   buttons: Review order | Add more
   (cart {'D2705': 2}, orders 0, ['add_to_cart: 2 in the cart, ₹230'], 2 calls, 3.5 s, 12755+196 tokens)
 ```
+
+## Check of the last fixes, 3 calls
+
+```
+USER: Kuch spicy khana hai, 400 ke andar
+GENIE shows: Spicy khane ka mazaa hi kuch aur hai! Ye rahe 400 ke andar kuch spicy options.
+  [Spicy Food] 
+   1. Pav Bhaji (Large), Royal Darbar 61, ₹114, veg, spice 4, 4.9, 36 min
+   2. Kadai Paneer (Combo), Chaat House 49, ₹184, veg, spice 4, 4.9, 46 min
+   3. Chicken Kathi Roll (Combo), Urban Co 37, ₹204, nonveg, spice 4, 4.9, 51 min
+   4. Chole Bhature (Combo), Grill Co 43, ₹343, veg, spice 4, 4.9, 44 min
+   5. Rogan Josh, Tadka Cafe 73, ₹272, nonveg, spice 3, 4.8, 35 min
+   6. Kung Pao Chicken (Special), Royal Co 19, ₹286, nonveg, spice 4, 4.8, 34 min
+  (cart {}, orders 0, ['search_restaurants: 139 matching dishes'], 1 calls, 2.5 s, 3078+145 tokens)
+
+USER: tell me more options and places
+GENIE shows: Here are more spicy options and places for you!
+  [More Spicy options] 
+   1. Aloo Paratha (Combo), Dosa Co 25, ₹341, veg, spice 3, 4.8, 21 min
+   2. Masala Dosa (Combo), Chaat Hub 1, ₹343, veg, spice 3, 4.8, 32 min
+   3. Chettinad Chicken (Special), Chaat Hub 1, ₹343, nonveg, spice 5, 4.8, 35 min
+   4. Pani Puri (Regular), Royal Darbar 61, ₹143, veg, spice 3, 4.7, 38 min
+   5. Mysore Masala Dosa (Regular), Sweet Corner 85, ₹272, veg, spice 4, 4.7, 18 min
+   6. Veg Hakka Noodles (Combo), Urban Point 115, ₹272, veg, spice 3, 4.7, 50 min
+  (cart {}, orders 0, ['search_restaurants: 139 matching dishes'], 1 calls, 4.2 s, 3572+141 tokens)
+
+USER: which is cheapest?
+GENIE: The cheapest option among these is the Pav Bhaji (Large) from Royal Darbar 61 at ₹114.
+  (cart {}, orders 0, [], 1 calls, 2.5 s, 4109+407 tokens)
+
+```

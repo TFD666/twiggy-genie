@@ -5,10 +5,12 @@ Needs requirements-dev.txt. Windows uses the installed Edge, other systems need
 """
 
 import asyncio
+import json
 import re
 import sys
 import threading
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 from langchain_core.messages import AIMessage
@@ -529,6 +531,33 @@ def test_new_chat(page, model):  # noqa: F811
     examples.nth(1).click()
     wait_for_reply(page)
     assert user_messages(page) == ["Kuch spicy khana hai, 400 ke andar"]
+
+
+@pytest.mark.parametrize(
+    ("utc", "greeting", "first"),
+    [
+        ("2026-12-28T02:30:00Z", "Good morning. What's for breakfast?", "A crisp dosa, quickly"),
+        ("2026-12-28T07:30:00Z", "Good afternoon. What's for lunch?", "A North Indian meal for two"),
+        ("2026-12-28T18:00:00Z", "Good evening. What's for dinner?", "A North Indian meal for two"),
+        ("2026-12-28T20:00:00Z", "Hungry this late?", "Some street food under ₹200"),
+    ],
+)
+def test_greeting_follows_the_time_in_india(page, utc, greeting, first):  # noqa: F811
+    page.clock.set_fixed_time(utc)
+    page.reload()
+    expect(page.locator("#greeting")).to_have_text(greeting)
+    expect(page.locator("#examples button")).to_have_count(4)
+    expect(page.locator("#examples button").first).to_have_text(first)
+
+
+def test_ideas_use_the_cuisines_of_each_city(page):  # noqa: F811
+    listed = page.evaluate("async () => (await import('/static/js/ideas.js')).CUISINES")
+    places = json.loads(Path("data/restaurants.json").read_text("utf-8"))
+    real = {}
+    for place in places:
+        if place["is_open"]:
+            real.setdefault(place["city"], set()).add(place["cuisine"])
+    assert {city: set(cuisines) for city, cuisines in listed.items()} == real
 
 
 # Cart

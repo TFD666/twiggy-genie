@@ -2,17 +2,12 @@
 
 import { ApiError, getJson, readEvents, request } from "./api.js";
 import { announce, byId, el, showNotice } from "./dom.js";
+import { ideasFor } from "./ideas.js";
 import { createChoices, createOptions, optionsAsText } from "./options.js";
 import { closePreview, createPreview, isSameOrder } from "./preview.js";
 import { createSteps } from "./steps.js";
 
 const STORAGE_KEY = "twiggy_conversation"; // only a random name for the chat, not a secret
-const EXAMPLES = [
-  "Biryani for two under ₹900",
-  "Kuch spicy khana hai, 400 ke andar",
-  "Something light that arrives in 40 minutes",
-  "The best rated dessert near me",
-];
 
 const log = byId("log");
 const input = byId("message");
@@ -35,8 +30,6 @@ export function forgetConversation() {
 
 export function initChat(callbacks) {
   listeners = callbacks;
-  byId("examples").append(...EXAMPLES.map((text) =>
-    el("li", {}, el("button", { type: "button", onclick: () => send(text) }, text))));
   byId("composer").addEventListener("submit", (event) => {
     event.preventDefault();
     send(input.value);
@@ -48,6 +41,13 @@ export function initChat(callbacks) {
     }
   });
   byId("new-chat").addEventListener("click", () => startNewChat());
+}
+
+export function showIdeas(profile) {
+  const { greeting, ideas } = ideasFor(profile);
+  byId("greeting").textContent = greeting;
+  byId("examples").replaceChildren(...ideas.map((text) =>
+    el("li", {}, el("button", { type: "button", onclick: () => send(text) }, text))));
 }
 
 // Showing messages

@@ -2,7 +2,7 @@
 
 import { getJson, request } from "./api.js";
 import { loadCart, initCart } from "./cart.js";
-import { currentChat, forgetConversation, initChat, openChat, restore, send, startNewChat } from "./chat.js";
+import { currentChat, forgetConversation, initChat, openChat, restore, send, showIdeas, startNewChat } from "./chat.js";
 import { byId, showNotice } from "./dom.js";
 import { closePanel, initPanel } from "./panel.js";
 import { initPastChats } from "./past-chats.js";
@@ -20,6 +20,7 @@ async function loadProfile() {
   profile = await getJson("/api/me");
   const allergies = profile.allergens.length ? `no ${profile.allergens.map(allergenLabel).join(", ")}` : "no allergies";
   byId("profile-text").textContent = `${profile.name}: ${profile.city}, ${DIETS[profile.diet]}, ${allergies}`;
+  showIdeas(profile);
 }
 
 function openProfile() {
